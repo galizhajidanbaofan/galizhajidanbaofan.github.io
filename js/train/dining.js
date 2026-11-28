@@ -634,6 +634,7 @@ export function buildDiningCar(scene, maps = null) {
   let tunnelScroll = 0;
   {
     const tunnel = new THREE.Group();
+    tunnel.name = 'car-tunnel';
     const twCanvas = document.createElement('canvas');
     twCanvas.width = 1024; twCanvas.height = 256;
     const g = twCanvas.getContext('2d');

@@ -6,6 +6,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { buildSeatedCar } from './world.js';
 import { buildSleeperCar } from './sleeper.js';
 import { buildDiningCar } from './dining.js';
+import { buildTunnel } from './tunnel.js';
 import { loadMaps } from './maps.js';
 import { Player } from './player.js';
 import { CLUES } from './clues.js';
@@ -50,6 +51,14 @@ sleeper.root.position.z = SLEEPER_Z;
 // 餐车再接一节，挂在卧铺车头那一头
 const dining = buildDiningCar(scene, maps);
 dining.root.position.z = DINING_Z;
+
+// 窗外只留一条隧道：三节车各自建的那条叠在一处会互相穿插
+const CAR_TUNNEL_OFF = [car, sleeper, dining];
+for (const c of CAR_TUNNEL_OFF) {
+  const t = c.root.getObjectByName('car-tunnel');
+  if (t) t.visible = false;
+}
+const tunnel = buildTunnel(scene, { z: DINING_Z / 2, len: 3 * CAR_L + 2 * GAP + 10 });
 
 // 平移各节车的挡板到世界坐标；就地改，门的引用才不会断
 const shiftCollider = (c, dz) => { c.minZ += dz; c.maxZ += dz; return c; };
@@ -296,7 +305,7 @@ function updateBlackout(dt) {
 }
 
 // 开发调试用句柄
-window.__train = { player, car, sleeper, dining, camera, scene, raycaster, allPickables, allDoors, pickInteractive, openInspect, toggleDoor, openBoard, closeBoard, tryWash, isIdClean: () => idCardClean, black, torch, dust, ambient, hemi };
+window.__train = { player, car, sleeper, dining, tunnel, camera, scene, raycaster, allPickables, allDoors, pickInteractive, openInspect, toggleDoor, openBoard, closeBoard, tryWash, isIdClean: () => idCardClean, black, torch, dust, ambient, hemi };
 
 /* ── 现场的几样东西：能看能点，但不进证据板 ─────── */
 const SITE_NOTES = {
@@ -304,9 +313,7 @@ const SITE_NOTES = {
     title: '本日供应',
     kind: '张贴物',
     body: [
-      '塑封过一层，边上起了泡，角上还留着图钉孔。',
-      '本日供应的东西只有一样，咖喱蛋包饭。加蛋、双份、不要饭，价钱按这三种分。',
-      '底下还有一行小字，写着厨房只有一位师傅。',
+      '为什么这个菜单上卖的全是各种咖喱蛋包饭？',
     ],
   },
   spice: {
@@ -488,6 +495,7 @@ function frame() {
   car.update(dt);
   sleeper.update(dt);
   dining.update(dt);
+  tunnel.update(dt);
   updateDoors(dt);
   updateTorch(dt);
   updateDust(dt);

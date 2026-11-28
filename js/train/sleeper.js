@@ -418,11 +418,12 @@ export function buildSleeperCar(scene, maps = null) {
   }
 
   // 车头那扇关着；朝风挡这头滑开，人从这里进来
-  frostDoor({ x: doorX, z: -halfL, rotY: 0, w: 0.96, h: 2.30, fw: 0.12 });
+  frostDoor({ x: doorX, z: -halfL, rotY: 0, w: 0.96, h: 2.30, fw: 0.12, id: 'door-sl-front', name: '车门' });
   frostDoor({ x: doorX, z: halfL, rotY: Math.PI, w: 0.96, h: 2.30, fw: 0.12, id: 'door-sl-rear', name: '车门' });
 
   /* ── 窗外隧道：和硬座同一套做法 ─────────────────── */
   const tunnel = new THREE.Group();
+  tunnel.name = 'car-tunnel';
   {
     const twCanvas = document.createElement('canvas');
     twCanvas.width = 512; twCanvas.height = 128;

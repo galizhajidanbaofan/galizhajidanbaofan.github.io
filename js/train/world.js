@@ -454,6 +454,7 @@ export function buildSeatedCar(scene, maps = null) {
 
   /* ── 窗外：隧道壁循环滚动，制造行驶感 ─────────────── */
   const tunnel = new THREE.Group();
+  tunnel.name = 'car-tunnel';
   // 隧道壁：带竖向坡度与横向接缝的混凝土，滚动时才看得见"在走"
   const twCanvas = document.createElement('canvas');
   twCanvas.width = 512; twCanvas.height = 128;
