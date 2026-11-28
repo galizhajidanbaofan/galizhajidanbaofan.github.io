@@ -37,10 +37,10 @@ export function mirrorTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#2b333d';
+  g.fillStyle = '#7b8894';
   g.fillRect(0, 0, 256, 256);
   const grd = g.createLinearGradient(0, 30, 0, 158);
-  grd.addColorStop(0, 'rgba(140,160,182,0.16)');
+  grd.addColorStop(0, 'rgba(150,170,190,0.28)');
   grd.addColorStop(0.40, 'rgba(226,238,250,0.88)');
   grd.addColorStop(0.55, 'rgba(206,222,240,0.66)');
   grd.addColorStop(1, 'rgba(120,140,160,0.10)');
@@ -48,7 +48,7 @@ export function mirrorTexture() {
   g.fillRect(0, 38, 256, 116);
   const g2 = g.createLinearGradient(0, 178, 0, 256);
   g2.addColorStop(0, 'rgba(18,24,30,0)');
-  g2.addColorStop(1, 'rgba(14,18,24,0.55)');
+  g2.addColorStop(1, 'rgba(18,24,30,0.34)');
   g.fillStyle = g2;
   g.fillRect(0, 178, 256, 78);
   const t = new THREE.CanvasTexture(c);
@@ -379,6 +379,162 @@ export function dustTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** 洗手间的白瓷砖：四四一十六块，缝压得深一点 */
+export function tileTexture() {
+  const c = make(512, 512, (ctx, w, h) => {
+    const n = 4, s = w / n;
+    ctx.fillStyle = '#9aa3a2';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const v = 231 + Math.round(rr(-9, 9));
+        ctx.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 1) + ')';
+        ctx.fillRect(x * s + 3, y * s + 3, s - 6, s - 6);
+        const gr = ctx.createLinearGradient(x * s, y * s, x * s + s, y * s + s);
+        gr.addColorStop(0, 'rgba(255,255,255,0.24)');
+        gr.addColorStop(0.46, 'rgba(255,255,255,0)');
+        gr.addColorStop(1, 'rgba(96,116,126,0.14)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(x * s + 4, y * s + 4, s - 8, s - 8);
+      }
+    }
+    grain(ctx, w, h, 12);
+  });
+  return tex(c, 1, 1);
+}
+
+/** 地上那圈白粉笔的人形轮廓：头朝画布上方，脚下留白 */
+export function chalkBodyTexture() {
+  const c = make(512, 1024, (ctx) => {
+    const line = (pts, close = false) => {
+      for (const pass of [0, 1]) {
+        ctx.beginPath();
+        const jx = pass ? rr(-2.4, 2.4) : 0;
+        const jy = pass ? rr(-2.4, 2.4) : 0;
+        pts.forEach((p, i) => {
+          const x = p[0] + jx + (pass ? rr(-2, 2) : 0);
+          const y = p[1] + jy + (pass ? rr(-2, 2) : 0);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        if (close) ctx.closePath();
+        ctx.strokeStyle = pass ? 'rgba(226,234,238,0.5)' : 'rgba(236,244,248,0.92)';
+        ctx.lineWidth = pass ? 9 : 15;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    };
+
+    // 全身闭合轮廓：头、颈、肩、张开的双臂、躯干、分开的双腿
+    const half = [
+      [256, 46], [290, 52], [312, 74], [322, 112], [318, 150],
+      [306, 178], [300, 194],
+      [352, 212], [386, 254], [406, 306], [432, 358],
+      [476, 414], [504, 452], [500, 480], [474, 498], [446, 490],
+      [418, 462], [392, 412], [368, 344], [340, 288],
+      [322, 330], [326, 424], [338, 512], [352, 596],
+      [392, 686], [406, 764], [424, 856], [434, 930],
+      [440, 972], [416, 988], [390, 954], [380, 866],
+      [356, 782], [314, 700], [280, 640]
+    ];
+    const outline = half.concat(
+      half.slice(1, -1).map((q) => [512 - q[0], q[1]]).reverse()
+    );
+    line(outline, true);
+    // 粉笔的断口：沿线刮掉几段
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 22; i++) {
+      const x = rr(80, 430), y = rr(60, 980);
+      ctx.beginPath();
+      ctx.ellipse(x, y, rr(4, 13), rr(2, 6), rnd() * 6.28, 0, 6.28);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** 地砖上的血：一块积着的、几道抹开的、一把甩出去的点 */
+export function bloodTexture() {
+  const c = make(512, 512, (ctx, w, h) => {
+    const pool = (x, y, rx, ry, rot, r, g0, b, a) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+      g.addColorStop(0, 'rgba(' + r + ',' + g0 + ',' + b + ',' + a + ')');
+      g.addColorStop(0.62, 'rgba(' + r + ',' + g0 + ',' + b + ',' + (a * 0.5).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rot, 0, 6.28);
+      ctx.fill();
+    };
+
+    pool(214, 176, 118, 86, 0.5, 78, 12, 12, 0.94);
+    pool(232, 196, 66, 48, 0.2, 112, 20, 18, 0.9);
+
+    // 抹开的几道
+    for (let i = 0; i < 5; i++) {
+      const x = rr(120, 360), y = rr(150, 340);
+      pool(x, y, rr(26, 74), rr(7, 18), rnd() * 3.14, 96, 16, 15, 0.5);
+    }
+
+    // 甩出去的点，越远越小
+    for (let i = 0; i < 220; i++) {
+      const a = rnd() * 6.28, d = Math.pow(rnd(), 0.6) * 260;
+      const x = 226 + Math.cos(a) * d, y = 200 + Math.sin(a) * d * 0.9;
+      if (x < 8 || x > 504 || y < 8 || y > 504) continue;
+      const r = Math.max(2.2, 16 * (1 - d / 300) * rr(0.4, 1));
+      ctx.fillStyle = 'rgba(' + Math.round(rr(84, 132)) + ',' + Math.round(rr(12, 24)) + ',' + Math.round(rr(12, 22)) + ',0.82)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * rr(0.7, 1.15), rnd() * 6.28, 0, 6.28);
+      ctx.fill();
+    }
+
+    // 干了的边
+    ctx.strokeStyle = 'rgba(52,8,8,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(214, 178, 88, 62, 0.5, 0, 6.28);
+    ctx.stroke();
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** 雾化玻璃镜：奶白偏冷，上沿一条柔光，底下几道水痕 */
+export function frostMirrorTexture() {
+  const c = make(256, 320, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#dde8ef');
+    g.addColorStop(0.42, '#c6d5df');
+    g.addColorStop(0.72, '#b0bfca');
+    g.addColorStop(1, '#9fadb8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    const band = ctx.createLinearGradient(0, h * 0.28, 0, h * 0.54);
+    band.addColorStop(0, 'rgba(255,255,255,0)');
+    band.addColorStop(0.5, 'rgba(255,255,255,0.52)');
+    band.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, h * 0.28, w, h * 0.26);
+
+    for (let i = 0; i < 9; i++) {
+      const x = rr(8, w - 8);
+      ctx.strokeStyle = 'rgba(118,136,150,' + rr(0.05, 0.15).toFixed(2) + ')';
+      ctx.lineWidth = rr(1, 3);
+      ctx.beginPath();
+      ctx.moveTo(x, rr(0, h * 0.4));
+      ctx.lineTo(x + rr(-5, 5), h);
+      ctx.stroke();
+    }
+    grain(ctx, w, h, 8, 0.05);
+  });
+  return tex(c, 1, 1);
 }
 
 export function disposeAll() {

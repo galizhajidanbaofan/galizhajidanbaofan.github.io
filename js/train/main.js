@@ -76,7 +76,7 @@ for (const pair of [[-CAR_L / 2, SLEEPER_Z + CAR_L / 2], [SLEEPER_Z - CAR_L / 2,
 const worldBounds = {
   minX: -1.5, maxX: 1.5,
   minZ: DINING_Z - CAR_L / 2 + 0.3,
-  maxZ: CAR_L / 2 - 0.3,
+  maxZ: CAR_L / 2 + 1.58,
 };
 const allColliders = [
   ...car.colliders,
@@ -341,6 +341,30 @@ const SITE_NOTES = {
       '玻璃门里灯管一闪一闪，冷气从门缝里钻出来。',
       '里面只有两样东西，一筐鸡蛋，一箱咖喱块。',
       '架子空着四层，落了一层薄霜。',
+    ],
+  },
+  'wc-toilet': {
+    title: '马桶',
+    kind: '设施',
+    body: [
+      '坐圈是凉的，水箱盖歪着搁在一角，没盖严。',
+      '内壁上留着一圈水垢，像很久没人冲过。',
+    ],
+  },
+  'wc-sink': {
+    title: '洗手台',
+    kind: '设施',
+    body: [
+      '台面崩了一角，茬口还新，崩下来的那块在地上。',
+      '龙头拧到一半卡住了，底下积着一小汪水。',
+    ],
+  },
+  'wc-mirror': {
+    title: '镜子',
+    kind: '设施',
+    body: [
+      '镜面蒙着一层雾，凑近了只映出个模糊的轮廓。',
+      '边角有一圈水痕，擦不掉。',
     ],
   },
 };

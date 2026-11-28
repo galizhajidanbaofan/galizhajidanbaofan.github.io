@@ -110,7 +110,7 @@ export function buildSeatedCar(scene, maps = null) {
       emissive: 0x131b24, shininess: 3, specular: 0x0b0f14,
       side: THREE.DoubleSide, depthWrite: false,
     }),
-    glowBack: new THREE.MeshBasicMaterial({ color: 0x1f2a36 }),
+    glowBack: new THREE.MeshBasicMaterial({ color: 0x1f2a36, side: THREE.DoubleSide }),
     lamp: new THREE.MeshBasicMaterial({ color: 0xa8bcd6 }),
     lampOff: new THREE.MeshBasicMaterial({ color: 0x2a2f36 }),
     linen: new THREE.MeshLambertMaterial({ color: 0x6b6456 }),
@@ -127,6 +127,13 @@ export function buildSeatedCar(scene, maps = null) {
   const colliders = [];
   const interactives = [];
   const lamps = [];   // {mesh, light, base}
+
+  const addItem = (mesh, info) => {
+    mesh.userData.interactive = info;
+    interactives.push(mesh);
+    root.add(mesh);
+    return mesh;
+  };
 
   /* ── 地板 / 天花板 ───────────────────────────── */
   root.add(plane(W, L, M.floor, 0, 0.001, 0, -Math.PI / 2));
@@ -307,14 +314,181 @@ export function buildSeatedCar(scene, maps = null) {
   // 车头：通往卧铺车厢的滑门，关着，要点一下才开
   addFrostDoor({ z: -halfL, rotY: 0, w: 0.96, h: 2.30, fw: 0.12, id: 'door-hs-front', name: '车门' });
 
-  // 车尾：洗手间的门，同一款，窄一点，门上贴一块门牌
-  const rearDoor = addFrostDoor({ x: 0, z: halfL, rotY: Math.PI, w: 0.78, h: 2.00, fw: 0.11 });
+  // 车尾：洗手间的门，同一款，窄一点，门上贴一块门牌；这扇也能开
+  const rearDoor = addFrostDoor({
+    x: 0, z: halfL, rotY: Math.PI, w: 0.78, h: 2.00, fw: 0.11,
+    id: 'door-hs-wc', name: '洗手间门',
+  });
   const wcPlate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.26, 0.13),
     new THREE.MeshBasicMaterial({ map: TX.wcPlateTexture(), color: 0x7c8894 })
   );
-  wcPlate.position.set(0, 1.52, 0.078);
-  rearDoor.add(wcPlate);
+  // 门牌挂在门扇上，随门一起滑
+  const wcDoor = doors.find((d) => d.id === 'door-hs-wc');
+  wcPlate.position.set(0.39, 1.30, 0.075);
+  if (wcDoor) wcDoor.leaf.add(wcPlate);
+  else rearDoor.add(wcPlate);
+
+  /* ── 车尾洗手间：门后一小间，白瓷砖 ─────────────── */
+  const WC = { w: 1.44, d: 1.90, h: 2.20, z0: halfL, z1: halfL + 1.90 };
+  {
+    const wcHalf = WC.w / 2;
+    const wcMid = (WC.z0 + WC.z1) / 2;
+    const tileBase = TX.tileTexture();
+
+    const tileMat = (w, h, tint = 0xc9d2d2, shin = 24) => {
+      const t = tileBase.clone();
+      t.needsUpdate = true;
+      t.repeat.set(Math.max(1, w / 0.62), Math.max(1, h / 0.62));
+      return new THREE.MeshPhongMaterial({ map: t, color: tint, shininess: shin, specular: 0x2f3a3d });
+    };
+
+    const wc = new THREE.Group();
+    wc.name = 'wc-room';
+    root.add(wc);
+
+    // 地面、天花板、三面墙（正面是车厢端墙，已经有洞）
+    wc.add(plane(WC.w, WC.d, tileMat(WC.w, WC.d, 0xa9b4b3, 34), 0, 0.004, wcMid, -Math.PI / 2));
+    wc.add(plane(WC.w, WC.d, new THREE.MeshLambertMaterial({ color: 0xb6bdbd }), 0, WC.h, wcMid, Math.PI / 2));
+    wc.add(plane(WC.d, WC.h, tileMat(WC.d, WC.h), -wcHalf, WC.h / 2, wcMid, 0, Math.PI / 2));
+    wc.add(plane(WC.d, WC.h, tileMat(WC.d, WC.h), wcHalf, WC.h / 2, wcMid, 0, -Math.PI / 2));
+    wc.add(plane(WC.w, WC.h, tileMat(WC.w, WC.h), 0, WC.h / 2, WC.z1, 0, Math.PI));
+
+    colliders.push({ minX: -wcHalf - 0.08, maxX: -wcHalf + 0.02, minZ: WC.z0 - 0.1, maxZ: WC.z1 + 0.05 });
+    colliders.push({ minX: wcHalf - 0.02, maxX: wcHalf + 0.08, minZ: WC.z0 - 0.1, maxZ: WC.z1 + 0.05 });
+    colliders.push({ minX: -wcHalf - 0.08, maxX: wcHalf + 0.08, minZ: WC.z1 - 0.05, maxZ: WC.z1 + 0.08 });
+
+    const ceramic = new THREE.MeshPhongMaterial({ color: 0xe9edee, shininess: 74, specular: 0x4a555a });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x272c30 });
+    const steel = new THREE.MeshPhongMaterial({ color: 0x9aa5ac, shininess: 60, specular: 0x505a60 });
+
+    // 马桶：靠后墙左侧
+    {
+      const g = new THREE.Group();
+      g.position.set(-0.40, 0, WC.z1 - 0.26);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.165, 0.26, 14), ceramic);
+      base.position.y = 0.13;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.20, 16), ceramic);
+      bowl.position.y = 0.31;
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.145, 16), dark);
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.y = 0.404;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.024, 8, 20), ceramic);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.412;
+      const seat = new THREE.Mesh(new THREE.TorusGeometry(0.188, 0.026, 8, 20), new THREE.MeshPhongMaterial({ color: 0xcfd2cf, shininess: 40 }));
+      seat.rotation.x = Math.PI / 2;
+      seat.position.y = 0.438;
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.18), ceramic);
+      tank.position.set(0, 0.66, 0.16);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.21), ceramic);
+      lid.position.set(0, 0.905, 0.165);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 12), steel);
+      knob.position.set(0.13, 0.930, 0.16);
+      g.add(base, bowl, hole, rim, seat, tank, lid, knob);
+      addItem(g, { id: 'wc-toilet', name: '马桶', kind: '设施' });
+      colliders.push({ minX: -0.64, maxX: -0.16, minZ: WC.z1 - 0.55, maxZ: WC.z1 + 0.02 });
+    }
+
+    // 洗手台：挂墙，靠后墙右侧；台面崩了一角
+    {
+      const g = new THREE.Group();
+      g.position.set(0.42, 0, WC.z1 - 0.02);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.32), ceramic);
+      top.position.set(0, 0.842, -0.19);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.02), ceramic);
+      apron.position.set(0, 0.80, -0.35);
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.115, 0.07, 16), new THREE.MeshPhongMaterial({ color: 0xd6dcdd, shininess: 80 }));
+      basin.position.set(0, 0.815, -0.19);
+      const basinHole = new THREE.Mesh(new THREE.CircleGeometry(0.022, 10), dark);
+      basinHole.rotation.x = -Math.PI / 2;
+      basinHole.position.set(0, 0.7815, -0.19);
+      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.020, 0.17, 10), steel);
+      faucet.position.set(0, 0.945, -0.32);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.13, 10), steel);
+      spout.rotation.x = Math.PI / 2;
+      spout.position.set(0, 1.022, -0.27);
+      const chip = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.13), ceramic);
+      chip.position.set(0.16, 0.030, -0.44);
+      chip.rotation.set(0.06, 0.6, 0.14);
+      const crackMat = new THREE.MeshBasicMaterial({ color: 0x39403f, transparent: true, opacity: 0.55 });
+      const crackA = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.008), crackMat);
+      crackA.rotation.set(-Math.PI / 2, 0, 0.7);
+      crackA.position.set(0.02, 0.872, -0.16);
+      const crackB = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.006), crackMat);
+      crackB.rotation.set(-Math.PI / 2, 0, -0.5);
+      crackB.position.set(0.06, 0.872, -0.24);
+      const puddle = new THREE.Mesh(
+        new THREE.CircleGeometry(0.07, 14),
+        new THREE.MeshBasicMaterial({ color: 0x3f4a48, transparent: true, opacity: 0.34 })
+      );
+      puddle.rotation.x = -Math.PI / 2;
+      puddle.position.set(-0.08, 0.872, -0.18);
+      const brkA = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.10, 0.30), steel);
+      brkA.position.set(-0.16, 0.78, -0.12);
+      const brkB = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.10, 0.30), steel);
+      brkB.position.set(0.16, 0.78, -0.12);
+      g.add(top, apron, basin, basinHole, faucet, spout, chip, crackA, crackB, puddle, brkA, brkB);
+      addItem(g, { id: 'wc-sink', name: '洗手台', kind: '设施' });
+      colliders.push({ minX: 0.20, maxX: 0.66, minZ: WC.z1 - 0.42, maxZ: WC.z1 + 0.02 });
+
+      // 镜子：雾化玻璃，压在洗手台上方的后墙，右下角一道斜裂
+      const mirror = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.50, 0.62),
+        new THREE.MeshPhongMaterial({
+          map: TX.frostMirrorTexture(), color: 0xf0f5f8, emissive: 0x2b3a46,
+          transparent: true, opacity: 0.97, shininess: 12, specular: 0x1a2026,
+          side: THREE.DoubleSide, depthWrite: false,
+        })
+      );
+      mirror.position.set(0.42, 1.50, WC.z1 - 0.014);
+      mirror.rotation.set(0, Math.PI, 0);
+      const frameMat = new THREE.MeshPhongMaterial({ color: 0x4d565c, shininess: 40, specular: 0x2a3136 });
+      for (const f of [[0.56, 0.035, 0, 1.83], [0.56, 0.035, 0, 1.17], [0.035, 0.70, -0.272, 1.50], [0.035, 0.70, 0.272, 1.50]]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(f[0], f[1], 0.026), frameMat);
+        b.position.set(0.42 + f[2], f[3], WC.z1 - 0.024);
+        wc.add(b);
+      }
+      addItem(mirror, { id: 'wc-mirror', name: '镜子', kind: '设施' });
+    }
+
+    // 地上：粉笔的人形轮廓（头朝门），血迹从躯干下面洇开
+    {
+      const body = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.82, 1.50),
+        new THREE.MeshBasicMaterial({
+          map: TX.chalkBodyTexture(), transparent: true, opacity: 0.94,
+          depthWrite: false, side: THREE.DoubleSide,
+        })
+      );
+      body.position.set(-0.02, 0.006, WC.z0 + 0.86);
+      body.rotation.set(-Math.PI / 2, 0, 0);
+      addItem(body, { id: 'wc-body', name: '痕迹固定线', kind: '现场' });
+
+      const blood = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.00, 1.00),
+        new THREE.MeshBasicMaterial({
+          map: TX.bloodTexture(), transparent: true, opacity: 0.88,
+          depthWrite: false, side: THREE.DoubleSide,
+        })
+      );
+      blood.position.set(0.04, 0.008, WC.z0 + 0.92);
+      blood.rotation.set(-Math.PI / 2, 0, 1.1);
+      addItem(blood, { id: 'wc-blood', name: '血迹', kind: '现场' });
+    }
+
+    // 顶上一盏灯，冷白，照得瓷砖发青
+    {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.10), new THREE.MeshPhongMaterial({ color: 0x3a4045, shininess: 30 }));
+      box.position.set(0, WC.h - 0.03, wcMid);
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.075), new THREE.MeshBasicMaterial({ color: 0xdfeaf2 }));
+      panel.rotation.x = Math.PI / 2;
+      panel.position.set(0, WC.h - 0.056, wcMid);
+      const pl = new THREE.PointLight(0xd8e8f6, 2.1, 3.2, 1.7);
+      pl.position.set(0, WC.h - 0.12, wcMid);
+      wc.add(box, panel, pl);
+    }
+  }
 
   /* ── 座椅：每 bay 左右各一组，面对中间小桌 ───────── */
   const seatSpecs = [];
@@ -540,12 +714,6 @@ export function buildSeatedCar(scene, maps = null) {
   root.add(tunnel);
 
   /* ── 可检视物：先放几件本来就该在车上的东西 ───────── */
-  const addItem = (mesh, info) => {
-    mesh.userData.interactive = info;
-    interactives.push(mesh);
-    root.add(mesh);
-    return mesh;
-  };
 
   // 小桌上一只搪瓷杯
   {
