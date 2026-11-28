@@ -165,7 +165,7 @@ export function buildDiningCar(scene, maps = null) {
       map: T.glass, color: 0x2e4050, transparent: true, opacity: 0.12,
       emissive: 0x0d1218, shininess: 22, specular: 0x2a323c, side: THREE.DoubleSide,
     }),
-    metal: new THREE.MeshPhongMaterial({ map: T.metal, shininess: 30, specular: 0x3a424a }),
+    metal: new THREE.MeshPhongMaterial({ map: T.metal, color: 0xb4bcc4, shininess: 30, specular: 0x3a424a }),
     steel: new THREE.MeshPhongMaterial({ color: 0x97a1a9, shininess: 46, specular: 0x4a545c }),
     counter: new THREE.MeshPhongMaterial({ map: B.panel || panelTex, color: 0xc0a488, shininess: 16, specular: 0x2a231a }),
     wood: new THREE.MeshPhongMaterial({ map: B.panel || panelTex, color: 0xcaa985, shininess: 22, specular: 0x33281c }),
@@ -201,6 +201,13 @@ export function buildDiningCar(scene, maps = null) {
   for (const side of [-1, 1]) {
     const x = side * halfW;
     const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+
+    // 吧台那侧不开窗：柜体与酒架贴墙，窗洞会和台面撞在一起
+    if (side < 0) {
+      root.add(plane(L, H, wallMat(L, H, 1.3, 0x93795c), x, H / 2, 0, 0, ry));
+      continue;
+    }
+
     root.add(plane(L, winSill, wallMat(L, winSill, 1.3, 0x93795c), x, winSill / 2, 0, 0, ry));
     root.add(plane(L, H - winTop, wallMat(L, H - winTop, 1.3, 0x93795c), x, (H + winTop) / 2, 0, 0, ry));
 
@@ -211,8 +218,11 @@ export function buildDiningCar(scene, maps = null) {
     for (let i = 0; i < bayCount; i++) {
       const z0 = bay0 + bayZ * i;
       const zc = z0 + bayZ / 2;
-      cols.push(boxSpec(0.07, winH, colW, x, winY, z0 + colW / 2));
-      cols.push(boxSpec(0.07, winH, colW, x, winY, z0 + bayZ - colW / 2));
+      // 窗间墙墩用木板补，不再用 0.5 米厚的金属柱（贴墙看会糊成一片白墙）
+      root.add(plane(colW, winH, wallMat(colW, winH, 0.8, 0x93795c), x, winY, z0 + colW / 2, 0, ry));
+      root.add(plane(colW, winH, wallMat(colW, winH, 0.8, 0x93795c), x, winY, z0 + bayZ - colW / 2, 0, ry));
+      cols.push(boxSpec(0.05, winH, 0.045, x - side * 0.004, winY, z0 + colW));
+      cols.push(boxSpec(0.05, winH, 0.045, x - side * 0.004, winY, z0 + bayZ - colW));
       const g = plane(winW, winH, M.glass, x - side * 0.012, winY, zc, 0, ry);
       g.renderOrder = 1;
       root.add(g);
@@ -618,45 +628,72 @@ export function buildDiningCar(scene, maps = null) {
   frostDoor({ x: 0, z: -halfL, rotY: 0, w: 0.96, h: 2.30, fw: 0.12 });
   frostDoor({ x: 0, z: halfL, rotY: Math.PI, w: 0.96, h: 2.30, fw: 0.12, id: 'door-dc-rear', name: '车门' });
 
-  /* ── 窗外隧道：和其他两节同一套 ─────────────────── */
+  /* ── 窗外：贴墙的隧道壁，纹理与灯一起往后跑 ─────── */
+  let tunnelLampGroup = null;
+  let tunnelTex = null;
+  let tunnelScroll = 0;
   {
     const tunnel = new THREE.Group();
     const twCanvas = document.createElement('canvas');
-    twCanvas.width = 512; twCanvas.height = 128;
+    twCanvas.width = 1024; twCanvas.height = 256;
     const g = twCanvas.getContext('2d');
-    g.fillStyle = '#3c4652';
-    g.fillRect(0, 0, 512, 128);
-    g.save();
-    g.translate(256, 66);
-    g.scale(1.0, 0.42);
-    const grd = g.createRadialGradient(0, 0, 0, 0, 0, 250);
-    grd.addColorStop(0, 'rgba(168,196,226,0.62)');
-    grd.addColorStop(0.42, 'rgba(122,152,188,0.24)');
-    grd.addColorStop(1, 'rgba(60,70,82,0)');
-    g.fillStyle = grd;
-    g.fillRect(-256, -128, 512, 256);
-    g.restore();
-    g.fillStyle = 'rgba(28,34,41,0.5)';
-    for (let x = 0; x < 512; x += 64) g.fillRect(x, 0, 3, 128);
-    g.fillRect(0, 96, 512, 2);
+
+    // 视口只落在 canvas 第 117~156 行，亮度与细节都压在这一带
+    const vg = g.createLinearGradient(0, 0, 0, 256);
+    vg.addColorStop(0, '#0f141a');
+    vg.addColorStop(0.30, '#232b35');
+    vg.addColorStop(0.44, '#414b57');
+    vg.addColorStop(0.58, '#3b4550');
+    vg.addColorStop(0.74, '#252d36');
+    vg.addColorStop(1, '#141920');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, 1024, 256);
+
+    // 电缆桥架与检修平台的水平线
+    g.fillStyle = 'rgba(8,11,15,0.78)';
+    g.fillRect(0, 108, 1024, 5);
+    g.fillStyle = 'rgba(170,190,212,0.14)';
+    g.fillRect(0, 106, 1024, 2);
+    g.fillStyle = 'rgba(6,9,12,0.62)';
+    g.fillRect(0, 152, 1024, 4);
+    g.fillStyle = 'rgba(190,206,226,0.10)';
+    g.fillRect(0, 151, 1024, 1);
+    g.fillStyle = 'rgba(10,13,17,0.5)';
+    g.fillRect(0, 196, 1024, 3);
+
+    for (let x = 0; x < 1024; x += 256) {
+      g.fillStyle = 'rgba(9,12,16,0.85)';
+      g.fillRect(x, 0, 7, 256);
+      g.fillStyle = 'rgba(150,172,196,0.10)';
+      g.fillRect(x + 7, 0, 2, 256);
+    }
+
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * 1024, y = rnd() * 256;
+      const w = 6 + rnd() * 46, h = 3 + rnd() * 26;
+      g.fillStyle = rnd() > 0.55 ? 'rgba(38,48,58,0.55)' : 'rgba(74,86,99,0.30)';
+      g.fillRect(x, y, w, h);
+    }
 
     const twTex = new THREE.CanvasTexture(twCanvas);
     twTex.wrapS = twTex.wrapT = THREE.RepeatWrapping;
-    twTex.repeat.set(10, 1);
+    twTex.repeat.set(14, 1);
     twTex.colorSpace = THREE.SRGBColorSpace;
 
     const tunnelMat = new THREE.MeshBasicMaterial({ map: twTex });
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0x9fb6d0 });
-    const span = 90, TUN_X = 4.6, STRIP_GAP = 9;
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0x3f4c5c });
+    const span = 96, TUN_X = 4.6, STRIP_GAP = 9;
 
     const glowCanvas = document.createElement('canvas');
     glowCanvas.width = glowCanvas.height = 128;
     {
       const gg = glowCanvas.getContext('2d');
       const gr = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
-      gr.addColorStop(0, 'rgba(226,238,255,0.9)');
-      gr.addColorStop(0.28, 'rgba(160,190,225,0.42)');
-      gr.addColorStop(0.62, 'rgba(110,145,185,0.12)');
+      gr.addColorStop(0, 'rgba(214,230,248,0.75)');
+      gr.addColorStop(0.3, 'rgba(150,178,208,0.34)');
+      gr.addColorStop(0.66, 'rgba(104,134,168,0.10)');
       gr.addColorStop(1, 'rgba(80,110,150,0)');
       gg.fillStyle = gr;
       gg.fillRect(0, 0, 128, 128);
@@ -665,32 +702,46 @@ export function buildDiningCar(scene, maps = null) {
     glowTex.colorSpace = THREE.SRGBColorSpace;
     const glowMat = new THREE.MeshBasicMaterial({
       map: glowTex, transparent: true, blending: THREE.AdditiveBlending,
-      depthWrite: false, opacity: 0.12,
+      depthWrite: false, opacity: 0.18,
     });
+
+    const lampGroup = new THREE.Group();
+    tunnel.add(lampGroup);
 
     for (const side of [-1, 1]) {
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(span, 5.0), tunnelMat);
       wall.position.set(side * TUN_X, 1.5, 0);
       wall.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       tunnel.add(wall);
+
       for (let k = 0; k < 12; k++) {
         const z = -span / 2 + STRIP_GAP / 2 + k * STRIP_GAP;
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.20, 0.85), lampMat);
-        strip.position.set(side * (TUN_X - 0.1), 1.42, z);
-        tunnel.add(strip);
-        const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), glowMat);
-        glow.position.set(side * (TUN_X - 0.12), 1.42, z);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.10, 0.46), lampMat);
+        strip.position.set(side * (TUN_X - 0.05), 1.52, z);
+        lampGroup.add(strip);
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), glowMat);
+        glow.position.set(side * (TUN_X - 0.09), 1.52, z);
         glow.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-        tunnel.add(glow);
+        lampGroup.add(glow);
       }
     }
     root.add(tunnel);
+    tunnelLampGroup = lampGroup;
+    tunnelTex = twTex;
   }
+
+  const TUNNEL_SPEED = 6.5;
+  const TUNNEL_GAP = 9;
 
   function update(dt) {
     // 车厢在走，吊灯跟着晃一点
     const t = performance.now() * 0.001;
     root.rotation.z = Math.sin(t * 0.7) * 0.0016;
+
+    // 窗外的隧道壁与壁灯一起往后跑
+    tunnelScroll = (tunnelScroll + dt * TUNNEL_SPEED) % TUNNEL_GAP;
+    if (tunnelLampGroup) tunnelLampGroup.position.z = -tunnelScroll;
+    if (tunnelTex) tunnelTex.offset.x = (tunnelTex.offset.x + (dt * TUNNEL_SPEED) / 6.86) % 1;
   }
 
   return {
