@@ -454,6 +454,270 @@
     .btn--primary { background: var(--blue); border-color: var(--blue); color: #FFFFFF; }
     .btn--primary:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
 
+    /* ── 二级文件夹 · 文本阅读 · 口令 ─────────────────── */
+    .crumb__back {
+        width: 24px;
+        height: 24px;
+        margin-right: 2px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #FFFFFF;
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 12px;
+        line-height: 1;
+        cursor: pointer;
+        transition: background .15s, color .15s, border-color .15s;
+    }
+
+    .crumb__back:hover { background: var(--blue-wash); border-color: rgba(74, 103, 162, .3); color: var(--blue-deep); }
+    .crumb__back[hidden] { display: none; }
+
+    .win__body[hidden] { display: none; }
+
+    /* 文档：带折角的纸 */
+    .glyph-doc {
+        position: relative;
+        width: 26px;
+        height: 32px;
+        margin-top: 1px;
+        border: 2px solid var(--blue-deep);
+        border-radius: 2px;
+        background: #FFFFFF;
+    }
+
+    .glyph-doc::before {
+        content: '';
+        position: absolute;
+        right: -2px;
+        top: -2px;
+        width: 9px;
+        height: 9px;
+        border-bottom: 2px solid var(--blue-deep);
+        border-left: 2px solid var(--blue-deep);
+        background: linear-gradient(135deg, var(--paper-3) 0 50%, #FFFFFF 50%);
+    }
+
+    .glyph-doc::after {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 12px;
+        width: 14px;
+        height: 13px;
+        background: repeating-linear-gradient(180deg, rgba(74, 103, 162, .5) 0 1px, transparent 1px 4px);
+    }
+
+    /* 视频：带播放键的片框 */
+    .glyph-video {
+        position: relative;
+        width: 34px;
+        height: 24px;
+        margin-top: 5px;
+        border: 2px solid var(--blue-deep);
+        border-radius: 3px;
+        background: #FFFFFF;
+    }
+
+    .glyph-video::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-46%, -50%);
+        border-left: 8px solid rgba(74, 103, 162, .8);
+        border-top: 5px solid transparent;
+        border-bottom: 5px solid transparent;
+    }
+
+    .glyph-video::after {
+        content: '';
+        position: absolute;
+        left: -2px;
+        right: -2px;
+        bottom: -2px;
+        height: 5px;
+        border-radius: 0 0 3px 3px;
+        background: repeating-linear-gradient(90deg, rgba(74, 103, 162, .55) 0 3px, transparent 3px 7px);
+    }
+
+    /* 阅读框 */
+    .reader {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -49%) scale(.985);
+        width: min(600px, 90vw);
+        max-height: min(76vh, 640px);
+        display: flex;
+        flex-direction: column;
+        z-index: 9;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #FFFFFF;
+        box-shadow: 0 26px 64px -24px rgba(34, 53, 95, .45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .18s, transform .18s;
+    }
+
+    .reader.is-open { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+    .reader:focus, .reader:focus-visible { outline: none; }
+
+    .reader__head {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 14px 16px 12px;
+        border-bottom: 1px solid var(--line-soft);
+    }
+
+    .reader__tag {
+        padding: 2px 5px;
+        border: 1px solid rgba(74, 103, 162, .26);
+        border-radius: 4px;
+        background: var(--blue-wash);
+        font-family: "Courier New", monospace;
+        font-size: 10px;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--blue);
+    }
+
+    .reader__title { font-size: 13px; font-weight: 600; }
+
+    .reader__close {
+        margin-left: auto;
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: var(--ink-soft);
+        font-size: 12px;
+        cursor: pointer;
+        transition: background .15s, color .15s;
+    }
+
+    .reader__close:hover { background: var(--paper-3); color: var(--ink); }
+
+    .reader__meta {
+        padding: 9px 16px 0;
+        font-family: "Courier New", monospace;
+        font-size: 10.5px;
+        letter-spacing: .04em;
+        color: var(--ink-mute);
+    }
+
+    .reader__body {
+        padding: 14px 22px 16px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        font-size: 13px;
+        line-height: 1.95;
+        color: var(--ink-soft);
+    }
+
+    .reader__body h3 {
+        margin: 2px 0 10px;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: .02em;
+        color: var(--ink);
+    }
+
+    .reader__body p { margin: 0 0 10px; }
+
+    .reader__body ol {
+        list-style: none;
+        margin: 0 0 12px;
+        padding: 0;
+        counter-reset: brief;
+    }
+
+    .reader__body li {
+        position: relative;
+        counter-increment: brief;
+        margin-bottom: 6px;
+        padding-left: 26px;
+    }
+
+    .reader__body li::before {
+        content: counter(brief);
+        position: absolute;
+        left: 0;
+        top: .42em;
+        width: 17px;
+        border: 1px solid rgba(74, 103, 162, .26);
+        border-radius: 3px;
+        background: var(--blue-wash);
+        font-family: "Courier New", monospace;
+        font-size: 11px;
+        line-height: 1.5;
+        text-align: center;
+        color: var(--blue);
+    }
+
+    .reader__note {
+        margin: 12px 0 0;
+        padding-top: 10px;
+        border-top: 1px dashed var(--line);
+        font-family: "Courier New", monospace;
+        font-size: 11.5px;
+        color: var(--ink-mute);
+    }
+
+    .reader__foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 16px;
+        border-top: 1px solid var(--line-soft);
+        border-radius: 0 0 12px 12px;
+        background: #FBFCFE;
+        font-family: "Courier New", monospace;
+        font-size: 10.5px;
+        color: var(--ink-mute);
+    }
+
+    /* 口令输入 */
+    .code { display: block; }
+
+    .code__input {
+        width: 100%;
+        padding: 11px 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper-2);
+        font-family: "Courier New", monospace;
+        font-size: 17px;
+        letter-spacing: .5em;
+        text-align: center;
+        text-indent: .5em;
+        color: var(--ink);
+        transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+
+    .code__input::placeholder { color: var(--ink-mute); letter-spacing: .5em; }
+    .code__input:focus { outline: none; border-color: var(--blue); background: #FFFFFF; box-shadow: 0 0 0 3px var(--blue-wash); }
+
+    .code__hint {
+        margin: 8px 0 0;
+        font-size: 11px;
+        line-height: 1.6;
+        color: var(--ink-mute);
+    }
+
+    .code__err {
+        min-height: 16px;
+        margin: 6px 0 0;
+        font-size: 11.5px;
+        line-height: 1.5;
+        color: #C8433A;
+    }
+
+    .dialog.is-shake { animation: shake .34s ease; }
+
     /* ── 任务栏 ───────────────────────────────────────── */
     .taskbar {
         position: fixed;
@@ -590,7 +854,8 @@
     </div>
 
     <div class="win__bar">
-        <span class="crumb">此电脑 <i>›</i> <b>异常档案</b></span>
+        <button class="crumb__back" type="button" id="crumbBack" aria-label="返回上一级" hidden>←</button>
+        <span class="crumb" id="crumb">此电脑 <i>›</i> <b>异常档案</b></span>
     </div>
 
     <div class="win__body" id="fileGrid">
@@ -599,9 +864,9 @@
             <span class="file__name">奇闻异事</span>
         </button>
 
-        <button class="file file--open" type="button" data-target="train.html">
+        <button class="file file--open" type="button" data-folder="九号车厢">
             <span class="file__icon glyph-folder"><span class="file__no">02</span></span>
-            <span class="file__name">车厢 07</span>
+            <span class="file__name">九号车厢</span>
         </button>
 
         <button class="file file--locked" type="button" data-lock="03">
@@ -620,8 +885,20 @@
         </button>
     </div>
 
+    <div class="win__body" id="folderGrid" hidden>
+        <button class="file file--open" type="button" data-doc="brief">
+            <span class="file__icon glyph-doc"></span>
+            <span class="file__name">概况.md</span>
+        </button>
+
+        <button class="file file--open" type="button" data-video="live">
+            <span class="file__icon glyph-video"></span>
+            <span class="file__name">live.mp4</span>
+        </button>
+    </div>
+
     <div class="win__status">
-        <span>5 个项目 · 2 个可访问</span>
+        <span id="statusLeft">5 个项目 · 2 个可访问</span>
         <span>只读</span>
     </div>
 </section>
@@ -634,6 +911,32 @@
     <div class="dialog__actions">
         <button class="btn btn--primary" type="button" id="dialogOk">知道了</button>
     </div>
+</div>
+
+<!-- 文本阅读框 -->
+<div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle" tabindex="-1">
+    <div class="reader__head">
+        <span class="reader__tag">md</span>
+        <h2 class="reader__title" id="readerTitle">概况.md</h2>
+        <button class="reader__close" type="button" id="readerClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="reader__meta" id="readerMeta">项目 02 · 九号车厢 · 只读</div>
+    <div class="reader__body" id="readerBody"></div>
+    <div class="reader__foot"><span>第 1 / 1 页</span><span>UTF-8</span></div>
+</div>
+
+<!-- 口令 -->
+<div class="dialog" id="codeDialog" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+    <p class="dialog__title" id="codeTitle">live.mp4 · 需要口令</p>
+    <p class="dialog__body">播放前需要四位数字口令。</p>
+    <form class="code" id="codeForm" autocomplete="off" novalidate>
+        <input class="code__input" id="codeInput" type="text" inputmode="numeric" maxlength="4" placeholder="••••" aria-label="四位数字口令">
+        <p class="code__err" id="codeErr" role="alert"></p>
+        <div class="dialog__actions">
+            <button class="btn" type="button" id="codeCancel">取消</button>
+            <button class="btn btn--primary" type="submit">进入</button>
+        </div>
+    </form>
 </div>
 
 <nav class="taskbar" aria-label="任务栏">
@@ -654,7 +957,35 @@
     const dialogTitle = document.getElementById('dialogTitle');
     const dialogBody = document.getElementById('dialogBody');
     const grid = document.getElementById('fileGrid');
+    const folderGrid = document.getElementById('folderGrid');
+    const crumb = document.getElementById('crumb');
+    const crumbBack = document.getElementById('crumbBack');
+    const statusLeft = document.getElementById('statusLeft');
+    const reader = document.getElementById('reader');
+    const readerBody = document.getElementById('readerBody');
+    const readerMeta = document.getElementById('readerMeta');
+    const codeDialog = document.getElementById('codeDialog');
+    const codeForm = document.getElementById('codeForm');
+    const codeInput = document.getElementById('codeInput');
+    const codeErr = document.getElementById('codeErr');
     const clock = document.getElementById('clock');
+
+    const ROOT_CRUMB = '此电脑 <i>›</i> <b>异常档案</b>';
+    const ROOT_STATUS = '5 个项目 · 2 个可访问';
+    const CODE = '0209';
+
+    const BRIEF = `
+        <h3>项目02 九号车厢</h3>
+        <p>接触该项目的对象会进入一个封闭的无人行进火车，并且会固定在同一节车厢内出发，已观测记录性质如下：</p>
+        <ol>
+            <li>试验对象在此空间内相对外界时间不流逝</li>
+            <li>试验对象需要在此空间内解决一起谜案以离开</li>
+            <li>试验对象无法以2以外的方式离开</li>
+            <li>试验对象离开时会丢失关于谜案的记忆与自己的■■■■</li>
+            <li>点击live.mp4视频后会立刻进入该项目空间</li>
+        </ol>
+        <p class="reader__note">密码暂定为项目序号＋车厢编号</p>
+    `;
 
     const openWin = () => win.classList.add('is-open');
     const closeWin = () => win.classList.remove('is-open');
@@ -665,17 +996,114 @@
     document.getElementById('wcClose').addEventListener('click', closeWin);
     document.getElementById('taskWin').addEventListener('click', () => win.classList.toggle('is-open'));
 
+    /* 遮罩：任何一个弹层开着就亮，全关了才灭 */
+    const syncVeil = () => {
+        const on = reader.classList.contains('is-open')
+            || codeDialog.classList.contains('is-open')
+            || dialog.classList.contains('is-open');
+        veil.classList.toggle('is-open', on);
+    };
+
     const closeDialog = () => {
         dialog.classList.remove('is-open');
-        veil.classList.remove('is-open');
+        syncVeil();
+    };
+
+    const closeReader = () => {
+        reader.classList.remove('is-open');
+        syncVeil();
+    };
+
+    const closeCode = () => {
+        codeDialog.classList.remove('is-open');
+        codeErr.textContent = '';
+        syncVeil();
     };
 
     document.getElementById('dialogOk').addEventListener('click', closeDialog);
-    veil.addEventListener('click', closeDialog);
+    document.getElementById('readerClose').addEventListener('click', closeReader);
+    document.getElementById('codeCancel').addEventListener('click', closeCode);
 
-    grid.addEventListener('click', (event) => {
+    veil.addEventListener('click', () => {
+        closeReader();
+        closeCode();
+        closeDialog();
+    });
+
+    /* 进入 / 返回二级文件夹 */
+    const enterFolder = (name) => {
+        grid.hidden = true;
+        folderGrid.hidden = false;
+        crumb.innerHTML = '此电脑 <i>›</i> <b>异常档案</b> <i>›</i> <b>' + name + '</b>';
+        crumbBack.hidden = false;
+        statusLeft.textContent = '2 个文件 · 1 个需要口令';
+    };
+
+    const leaveFolder = () => {
+        folderGrid.hidden = true;
+        grid.hidden = false;
+        crumb.innerHTML = ROOT_CRUMB;
+        crumbBack.hidden = true;
+        statusLeft.textContent = ROOT_STATUS;
+    };
+
+    crumbBack.addEventListener('click', leaveFolder);
+
+    const openReader = () => {
+        readerBody.innerHTML = BRIEF;
+        readerBody.scrollTop = 0;
+        readerMeta.textContent = '项目 02 · 九号车厢 · 只读';
+        reader.classList.add('is-open');
+        syncVeil();
+        reader.focus();
+    };
+
+    const openCode = () => {
+        codeInput.value = '';
+        codeErr.textContent = '';
+        codeDialog.classList.add('is-open');
+        syncVeil();
+        window.setTimeout(() => codeInput.focus(), 80);
+    };
+
+    codeForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const value = codeInput.value.replace(/[^0-9]/g, '');
+        if (value === CODE) {
+            codeErr.textContent = '';
+            closeCode();
+            window.location.href = 'train.html';
+            return;
+        }
+        codeErr.textContent = value.length === 0 ? '请输入四位数字。' : '口令不正确。';
+        codeDialog.classList.add('is-shake');
+        codeInput.select();
+        window.setTimeout(() => codeDialog.classList.remove('is-shake'), 360);
+    });
+
+    codeInput.addEventListener('input', () => {
+        codeInput.value = codeInput.value.replace(/[^0-9]/g, '');
+        codeErr.textContent = '';
+    });
+
+    const onFileClick = (event) => {
         const file = event.target.closest('.file');
         if (!file) return;
+
+        if (file.dataset.folder) {
+            enterFolder(file.dataset.folder);
+            return;
+        }
+
+        if (file.dataset.doc) {
+            openReader();
+            return;
+        }
+
+        if (file.dataset.video) {
+            openCode();
+            return;
+        }
 
         if (file.dataset.target) {
             window.location.href = file.dataset.target;
@@ -686,14 +1114,20 @@
         dialogTitle.textContent = 'file ' + no + ' 已锁定';
         dialogBody.textContent = '该文件当前无法访问。已归档的卷宗只有第一卷对外开放，其余条目仍在封存中。';
         dialog.classList.add('is-open');
-        veil.classList.add('is-open');
+        syncVeil();
         file.classList.add('is-shake');
         window.setTimeout(() => file.classList.remove('is-shake'), 360);
-    });
+    };
+
+    grid.addEventListener('click', onFileClick);
+    folderGrid.addEventListener('click', onFileClick);
 
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
-        if (dialog.classList.contains('is-open')) closeDialog();
+        if (reader.classList.contains('is-open')) closeReader();
+        else if (codeDialog.classList.contains('is-open')) closeCode();
+        else if (dialog.classList.contains('is-open')) closeDialog();
+        else if (!folderGrid.hidden) leaveFolder();
         else closeWin();
     });
 

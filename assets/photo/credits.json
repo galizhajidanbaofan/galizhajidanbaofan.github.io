@@ -134,5 +134,27 @@
     "title": "Andreas Moes reisepass til Tyskland 1917-1918",
     "license": "CC BY",
     "artist": "Flickr user via Openverse"
+  },
+  "wc-body.jpg": {
+    "file": "wc-body.jpg",
+    "source": "Openverse / Flickr",
+    "title": "Shell Casings Found Near Body Outline of Any Man",
+    "license": "CC BY 2.0",
+    "artist": "dingler1109",
+    "url": "https://www.flickr.com/photos/10059988@N08/2288141644",
+    "bytes": 147219,
+    "width": 1000,
+    "height": 750
+  },
+  "wc-blood.jpg": {
+    "file": "wc-blood.jpg",
+    "source": "Openverse / Flickr",
+    "title": "Bloodstain",
+    "license": "CC BY 2.0",
+    "artist": "Editor B",
+    "url": "https://www.flickr.com/photos/11018968@N00/466172923",
+    "bytes": 272320,
+    "width": 1000,
+    "height": 750
   }
 }

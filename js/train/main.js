@@ -137,7 +137,8 @@ buildVestibule(SLEEPER_Z - CAR_L / 2 + 0.02, DINING_Z + CAR_L / 2 - 0.02);
 
 const player = new Player(camera, canvas, {
   pos: [0, 1.58, 7.4],
-  yaw: 0,
+  // 出生就朝车尾，正对洗手间门
+  yaw: Math.PI,
   eyeHeight: 1.58,
   walkSpeed: 1.9,
   runSpeed: 3.2,
