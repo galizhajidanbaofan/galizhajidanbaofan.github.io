@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:">
+<meta name="theme-color" content="#05070a">
+<title>异常事件档案馆 · 车厢 07</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="museum-train.css">
+</head>
+<body>
+
+<canvas id="gl"></canvas>
+
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<div class="glitch" aria-hidden="true"></div>
+<div class="scan" aria-hidden="true"></div>
+<div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<div class="hud">
+  <div class="hud__top">
+    <div class="hud__title">
+      <b>车厢 07</b>
+      <i>硬座区</i>
+      <span>案发复原 · 第一段</span>
+    </div>
+    <div class="hud__rec">
+      <span class="hud__dot"></span>
+      <b>REC</b>
+      <span class="hud__tc" id="timecode">00:00:00</span>
+    </div>
+    <button class="hud__board" id="boardBtn" type="button">证据板 <b id="boardNum">0</b>/15</button>
+  </div>
+
+  <div class="crosshair" id="crosshair" aria-hidden="true"></div>
+  <div class="hint" id="hint"></div>
+
+  <div class="hud__bottom">
+    <span id="controlHint">W A S D 移动 · 鼠标转视角</span>
+    <span class="hud__cam">CAM-07 · ISO 1600 · f/2.0 · 1/50</span>
+    <span>23:41 · 隧道段</span>
+  </div>
+</div>
+
+<div class="inspect" id="inspect" aria-hidden="true">
+  <div class="inspect__card" role="dialog" aria-modal="true" aria-labelledby="inspectTitle">
+    <div class="inspect__head">
+      <span class="inspect__code" id="inspectCode">HS-00</span>
+      <span class="inspect__kind" id="inspectKind">遗留物</span>
+      <button class="inspect__close" id="inspectClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <h2 class="inspect__title" id="inspectTitle">物件</h2>
+    <div class="inspect__body" id="inspectBody"></div>
+    <div class="inspect__foot"><span id="inspectCount">已记录 0 / 15</span></div>
+  </div>
+</div>
+
+<div class="board" id="board" aria-hidden="true">
+  <div class="board__inner">
+    <div class="board__head">
+      <span class="board__title">证据板</span>
+      <span class="board__sub" id="boardSub">已归档 0 / 15</span>
+      <button class="board__close" id="boardClose" type="button">合上</button>
+    </div>
+    <div class="board__grid" id="boardGrid"></div>
+    <p class="board__credit">照片为 Wikimedia Commons 的公有领域 / CC0 / CC BY 素材，已本地化存放于 assets/photo。</p>
+  </div>
+</div>
+
+<div class="stick" id="stick" aria-hidden="true"><div class="knob" id="knob"></div></div>
+
+<div class="overlay" id="overlay">
+  <div class="overlay__inner">
+    <b>正在恢复档案</b>
+    <span>车厢 07 · 硬座区</span>
+    <div class="overlay__bar"><i></i></div>
+  </div>
+</div>
+
+<div class="rotate" id="rotate">
+  <div class="rotate__box" aria-hidden="true"></div>
+  <b>请把手机横过来</b>
+  <span>这节车厢是横着摆的</span>
+</div>
+
+<script type="module" src="js/train/main.js"></script>
+</body>
+</html>
