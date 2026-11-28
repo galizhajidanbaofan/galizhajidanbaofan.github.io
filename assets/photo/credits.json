@@ -118,5 +118,21 @@
     "title": "Manila Folders.jpg",
     "license": "CC BY-SA 4.0",
     "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Blinry\" title=\"User:Blinry\">blinry</a>"
+  },
+  "cabinet": {
+    "file": "cabinet.jpg",
+    "bytes": 156698,
+    "source": "https://pd.w.org/2026/10/716ae16c9ca997a8.09135610-2048x1536.jpg",
+    "title": "Metal forks and knives neatly arranged in a white cutlery drawer organizer",
+    "license": "CC0",
+    "artist": "Public Domain Photos"
+  },
+  "idcard": {
+    "file": "idcard.jpg",
+    "bytes": 245303,
+    "source": "https://www.flickr.com/photos/14977325522",
+    "title": "Andreas Moes reisepass til Tyskland 1917-1918",
+    "license": "CC BY",
+    "artist": "Flickr user via Openverse"
   }
 }

@@ -5,6 +5,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { buildSeatedCar } from './world.js';
 import { buildSleeperCar } from './sleeper.js';
+import { buildDiningCar } from './dining.js';
 import { loadMaps } from './maps.js';
 import { Player } from './player.js';
 import { CLUES } from './clues.js';
@@ -42,43 +43,50 @@ const car = buildSeatedCar(scene, maps);
 const GAP = 1.0;
 const CAR_L = 22.4;
 const SLEEPER_Z = -(CAR_L + GAP);
+const DINING_Z = -(2 * CAR_L + 2 * GAP);
 const sleeper = buildSleeperCar(scene, maps);
 sleeper.root.position.z = SLEEPER_Z;
 
-// 平移卧铺的挡板到世界坐标；就地改，门的引用才不会断
-const shiftCollider = (c) => { c.minZ += SLEEPER_Z; c.maxZ += SLEEPER_Z; return c; };
+// 餐车再接一节，挂在卧铺车头那一头
+const dining = buildDiningCar(scene, maps);
+dining.root.position.z = DINING_Z;
 
-// 风挡两侧的挡板：两节车厢之间只能从中间那道口走过去
-// 风挡：两侧封死，人进来以后往右挪一步，正对卧铺那道门
-const gapColliders = [
-  { minX: -1.5, maxX: -0.50, minZ: -CAR_L / 2 - GAP - 0.06, maxZ: -CAR_L / 2 + 0.06 },
-  { minX: 0.50, maxX: 1.5, minZ: -CAR_L / 2 - GAP - 0.06, maxZ: -CAR_L / 2 + 0.06 },
-];
+// 平移各节车的挡板到世界坐标；就地改，门的引用才不会断
+const shiftCollider = (c, dz) => { c.minZ += dz; c.maxZ += dz; return c; };
+const sleeperColliders = sleeper.colliders.map((c) => shiftCollider(c, SLEEPER_Z));
+const diningColliders = dining.colliders.map((c) => shiftCollider(c, DINING_Z));
+
+// 风挡两侧的挡板：每两节车之间只能从中间那道口走过去
+const gapColliders = [];
+for (const pair of [[-CAR_L / 2, SLEEPER_Z + CAR_L / 2], [SLEEPER_Z - CAR_L / 2, DINING_Z + CAR_L / 2]]) {
+  const z0 = pair[1] - 0.06, z1 = pair[0] + 0.06;
+  gapColliders.push({ minX: -1.5, maxX: -0.50, minZ: z0, maxZ: z1 });
+  gapColliders.push({ minX: 0.50, maxX: 1.5, minZ: z0, maxZ: z1 });
+}
 
 const worldBounds = {
   minX: -1.5, maxX: 1.5,
-  minZ: SLEEPER_Z - CAR_L / 2 + 0.3,
+  minZ: DINING_Z - CAR_L / 2 + 0.3,
   maxZ: CAR_L / 2 - 0.3,
 };
 const allColliders = [
   ...car.colliders,
-  ...sleeper.colliders.map(shiftCollider),
+  ...sleeperColliders,
+  ...diningColliders,
   ...gapColliders,
 ];
-const allInteractives = [...car.interactives, ...sleeper.interactives];
-const allDoors = [...car.doors, ...sleeper.doors];
+const allInteractives = [...car.interactives, ...sleeper.interactives, ...dining.interactives];
+const allDoors = [...car.doors, ...sleeper.doors, ...dining.doors];
 // 拾取目标要把门板也算进去，不然准星对上门也点不动
 const allPickables = [...allInteractives, ...allDoors.map((d) => d.leaf)];
 
 // 风挡：两节车之间那一小段，两侧是折棚，地板上补一块过桥板
-{
+function buildVestibule(zA, zB) {
   const vest = new THREE.Group();
   const matV = new THREE.MeshLambertMaterial({ color: 0x3b434b, emissive: 0x0a0d11 });
   const matTrim = new THREE.MeshLambertMaterial({ color: 0x4a525a, emissive: 0x0d1116 });
   const matFloor = new THREE.MeshPhongMaterial({ color: 0x4c5258, shininess: 8 });
 
-  const zA = -CAR_L / 2 + 0.02;
-  const zB = SLEEPER_Z + CAR_L / 2 - 0.02;
   const zMid = (zA + zB) / 2;
   const gl = Math.abs(zB - zA) + 0.08;
   const HW = 0.55;
@@ -115,6 +123,8 @@ const allPickables = [...allInteractives, ...allDoors.map((d) => d.leaf)];
 
   scene.add(vest);
 }
+buildVestibule(-CAR_L / 2 + 0.02, SLEEPER_Z + CAR_L / 2 - 0.02);
+buildVestibule(SLEEPER_Z - CAR_L / 2 + 0.02, DINING_Z + CAR_L / 2 - 0.02);
 
 const player = new Player(camera, canvas, {
   pos: [0, 1.58, 7.4],
@@ -263,6 +273,15 @@ function updateBlackout(dt) {
     u.panelMat.color.copy(_lampOn).lerp(_lampOff, k);
   }
 
+  // 餐车那几盏离得远，跟着一起灭，起手早半拍
+  const dUnits = dining.lampUnits || [];
+  for (let n = 0; n < dUnits.length; n++) {
+    const u = dUnits[n];
+    const k = THREE.MathUtils.clamp((t - 0.20 - n * 0.30) / 0.50, 0, 1);
+    u.light.intensity = u.baseIntensity * (1 - k);
+    u.panelMat.color.copy(u.panelBase).multiplyScalar(1 - k);
+  }
+
   // 2) 灯灭完，环境光跟着塌下去
   const ek = THREE.MathUtils.clamp((t - 4.1) / 1.3, 0, 1);
   ambient.intensity = 0.62 - 0.53 * ek;
@@ -277,7 +296,66 @@ function updateBlackout(dt) {
 }
 
 // 开发调试用句柄
-window.__train = { player, car, sleeper, camera, scene, raycaster, allPickables, allDoors, pickInteractive, openInspect, toggleDoor, openBoard, closeBoard, black, torch, dust, ambient, hemi };
+window.__train = { player, car, sleeper, dining, camera, scene, raycaster, allPickables, allDoors, pickInteractive, openInspect, toggleDoor, openBoard, closeBoard, tryWash, isIdClean: () => idCardClean, black, torch, dust, ambient, hemi };
+
+/* ── 现场的几样东西：能看能点，但不进证据板 ─────── */
+const SITE_NOTES = {
+  menu: {
+    title: '本日供应',
+    kind: '张贴物',
+    body: [
+      '塑封过一层，边上起了泡，角上还留着图钉孔。',
+      '本日供应的东西只有一样，咖喱蛋包饭。加蛋、双份、不要饭，价钱按这三种分。',
+      '底下还有一行小字，写着厨房只有一位师傅。',
+    ],
+  },
+  spice: {
+    title: '咖喱粉罐',
+    kind: '杂物',
+    body: [
+      '铝罐，标签印着咖喱粉，底下用铅笔补了三个字，三号罐。',
+      '罐子空了一半，盖子没拧紧，斜扣在口上。',
+      '罐底积着一层黄粉，手指一碰就化开。',
+    ],
+  },
+  orderpad: {
+    title: '点单夹',
+    kind: '遗留物',
+    body: [
+      '夹板压着一张点菜单，复写纸下面那联还在。',
+      '单子上写了四行，四行都是咖喱蛋包饭，后面各画了一个勾。',
+      '最后一行被划掉，划得很重，纸都划破了。',
+    ],
+  },
+  icebox: {
+    title: '冷藏柜',
+    kind: '陈设',
+    body: [
+      '玻璃门里灯管一闪一闪，冷气从门缝里钻出来。',
+      '里面只有两样东西，一筐鸡蛋，一箱咖喱块。',
+      '架子空着四层，落了一层薄霜。',
+    ],
+  },
+};
+
+/* ── 洗身份证：捡到并看过之后，两个洗手池都能洗 ────── */
+let idCardClean = false;
+
+function tryWash() {
+  if (idCardClean || !CLUES.idcard || !seen.has('idcard')) return;
+  idCardClean = true;
+  Object.assign(CLUES.idcard, CLUES.idcard.clean);
+
+  const card = allInteractives.find((m) => m.userData && m.userData.interactive
+    && m.userData.interactive.id === 'idcard');
+  if (card) {
+    card.visible = false;
+    const i = allPickables.indexOf(card);
+    if (i >= 0) allPickables.splice(i, 1);
+  }
+  if (boardOpen) renderBoard();
+  openInspect({ id: 'idcard' });
+}
 
 /* ── 检视：点一下，弹一张档案卡 ─────────────────── */
 const seen = new Set();
@@ -298,17 +376,17 @@ function seenCount() {
 }
 
 function openInspect(info) {
-  const c = CLUES[info.id];
+  const c = CLUES[info.id] || SITE_NOTES[info.id];
   if (!c || inspecting) return;
   inspecting = true;
-  seen.add(info.id);
+  if (CLUES[info.id]) seen.add(info.id);
 
-  inspectCode.textContent = c.code;
-  inspectKind.textContent = c.kind;
+  inspectCode.textContent = c.code || '现场';
+  inspectKind.textContent = c.kind || '现场';
   inspectTitle.textContent = c.title || info.name;
   inspectBody.innerHTML = (c.body || []).map(function (p) { return '<p>' + p + '</p>'; }).join('');
   inspectCount.textContent = '已记录 ' + seenCount() + ' / ' + TOTAL_CLUES;
-  boardNum.textContent = String(seen.size);
+  boardNum.textContent = String(seenCount());
 
   inspectEl.classList.add('is-on');
   inspectEl.setAttribute('aria-hidden', 'false');
@@ -359,6 +437,7 @@ canvas.addEventListener('pointerup', function (e) {
   const locked = document.pointerLockElement === canvas;
   const info = locked ? pickInteractive() : pickAt(downX, downY);
   if (info && info.kind === 'door') toggleDoor(info);
+  else if (info && info.kind === 'sink') tryWash(info);
   else if (info) openInspect(info);
 });
 
@@ -408,6 +487,7 @@ function frame() {
   if (!inspecting) player.update(dt);
   car.update(dt);
   sleeper.update(dt);
+  dining.update(dt);
   updateDoors(dt);
   updateTorch(dt);
   updateDust(dt);
@@ -445,7 +525,21 @@ function postFx(x) {
   x.fillRect(0, 0, 440, 320);
 }
 
-function artFor(title, kind, id) {
+function grime(x) {
+  for (let i = 0; i < 26; i++) {
+    const cx = 40 + Math.random() * 360;
+    const cy = 40 + Math.random() * 240;
+    const r = 12 + Math.random() * 46;
+    const gg = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    gg.addColorStop(0, 'rgba(74,58,40,.58)');
+    gg.addColorStop(0.6, 'rgba(88,70,48,.30)');
+    gg.addColorStop(1, 'rgba(88,70,48,0)');
+    x.fillStyle = gg;
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+  }
+}
+
+function artFor(title, kind, id, dirty) {
   const c = document.createElement('canvas');
   c.width = 440; c.height = 320;
   const x = c.getContext('2d');
@@ -497,11 +591,13 @@ function artFor(title, kind, id) {
       x.filter = 'grayscale(.4) contrast(1.05) brightness(.9) sepia(.1)';
       x.drawImage(img, (440 - w) / 2, (320 - h) / 2, w, h);
       x.restore();
+      if (dirty) grime(x);
       postFx(x);
     };
     img.onerror = () => {};
     img.src = 'assets/photo/' + id + '.jpg';
   }
+  if (dirty) grime(x);
   postFx(x);
   return c;
 }
@@ -527,7 +623,7 @@ function renderBoard() {
 
     const face = document.createElement('div');
     face.className = 'polaroid__face';
-    face.appendChild(artFor(c.title, c.kind, k));
+    face.appendChild(artFor(c.title, c.kind, c.photo || k, c.dirty));
     const code = document.createElement('span');
     code.className = 'polaroid__code';
     code.textContent = c.code;
