@@ -5,6 +5,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import * as TX from './textures.js';
 import { makeCup, makeBag, makeLighter } from './props.js';
+import { facetGeom, ngon, flat } from './lowpoly.js';
 
 export const CAR = {
   L: 22.4,
@@ -19,6 +20,18 @@ export const CAR = {
 /* ── 几何合并：把一堆盒子压成一个 mesh，省 draw call ── */
 function boxSpec(w, h, d, x, y, z, rx = 0, ry = 0) {
   const g = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')),
+    new THREE.Vector3(1, 1, 1)
+  );
+  g.applyMatrix4(m);
+  return g;
+}
+
+/* 低多边形：摆好位置的倒角棱柱，可以直接并进 mergeGeometries */
+function facetSpec(w, h, d, x, y, z, cut = 0.04, rx = 0, ry = 0) {
+  const g = facetGeom(w, h, d, cut);
   const m = new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')),
@@ -84,8 +97,8 @@ export function buildSeatedCar(scene, maps = null) {
   const M = {
     floor: new THREE.MeshPhongMaterial({ map: T.floor, color: 0x828e98, shininess: 14, specular: 0x1c2022 }),
     wall: new THREE.MeshLambertMaterial({ map: T.wall, color: 0xb2ada0 }),
-    seat: new THREE.MeshLambertMaterial({ map: T.seat }),
-    metal: new THREE.MeshPhongMaterial({ map: T.metal, shininess: 26, specular: 0x333a40 }),
+    seat: flat(new THREE.MeshLambertMaterial({ map: T.seat })),
+    metal: flat(new THREE.MeshPhongMaterial({ map: T.metal, shininess: 26, specular: 0x333a40 })),
     ceil: new THREE.MeshLambertMaterial({ map: T.ceil }),
     glass: new THREE.MeshPhongMaterial({
       map: T.glass, color: 0x2e4050, transparent: true, opacity: 0.12,
@@ -102,9 +115,9 @@ export function buildSeatedCar(scene, maps = null) {
     lampOff: new THREE.MeshBasicMaterial({ color: 0x2a2f36 }),
     linen: new THREE.MeshLambertMaterial({ color: 0x6b6456 }),
     red: new THREE.MeshPhongMaterial({ color: 0x7a2a21, shininess: 34, specular: 0x2a1a16 }),
-    rack: new THREE.MeshLambertMaterial({ color: 0x2f353b }),
-    rackEdge: new THREE.MeshLambertMaterial({ color: 0x4a525a }),
-    rackPlate: new THREE.MeshLambertMaterial({ color: 0x3c444b, emissive: 0x2b333a }),
+    rack: flat(new THREE.MeshLambertMaterial({ color: 0x2f353b })),
+    rackEdge: flat(new THREE.MeshLambertMaterial({ color: 0x4a525a })),
+    rackPlate: flat(new THREE.MeshLambertMaterial({ color: 0x3c444b, emissive: 0x2b333a })),
   };
 
   const root = new THREE.Group();
@@ -145,6 +158,8 @@ export function buildSeatedCar(scene, maps = null) {
   }
 
   const frameSpecs = [];
+  const curtainSpecs = [];
+  const hookSpecs = [];
   for (const side of [-1, 1]) {
     const x = side * halfW;
     const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -164,6 +179,13 @@ export function buildSeatedCar(scene, maps = null) {
       const w = z1 - z0;
       if (w <= 0.001) continue;
       root.add(plane(w, holeH, wallMat(w, holeH), x, (winSill + winTop) / 2, (z0 + z1) / 2, 0, ry));
+
+      // 低多边形细节：窗间立柱上的挂钩
+      if (w > 0.12) {
+        const hg = ngon(0.0085, 0.055, 6);
+        hg.applyMatrix4(new THREE.Matrix4().makeTranslation(x - side * 0.06, 1.62, (z0 + z1) / 2));
+        hookSpecs.push(hg);
+      }
     }
 
     // 玻璃 + 中梃
@@ -174,6 +196,17 @@ export function buildSeatedCar(scene, maps = null) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, holeH, 0.045), M.metal);
       bar.position.set(x - side * 0.03, (winSill + winTop) / 2, zc);
       root.add(bar);
+
+      // 低多边形细节：窗顶卷起来的窗帘
+      {
+        const cg = ngon(0.030, winW - 0.30, 6);
+        cg.applyMatrix4(new THREE.Matrix4().compose(
+          new THREE.Vector3(x - side * 0.070, winTop - 0.105, zc),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)),
+          new THREE.Vector3(1, 1, 1)
+        ));
+        curtainSpecs.push(cg);
+      }
 
       // 铝合金窗框：四条边，比玻璃略靠车内
       const fx = x - side * 0.024;
@@ -194,6 +227,8 @@ export function buildSeatedCar(scene, maps = null) {
     sillStrip.push(boxSpec(0.05, 0.035, L - 2.2, side * (halfW - 0.03), winTop + 0.03, 0, 0, 0));
   }
   root.add(new THREE.Mesh(mergeGeometries(sillStrip), M.rack));
+  root.add(new THREE.Mesh(mergeGeometries(curtainSpecs), flat(new THREE.MeshLambertMaterial({ color: 0x46505f }))));
+  root.add(new THREE.Mesh(mergeGeometries(hookSpecs), M.metal));
 
   /* ── 端墙 + 车门 ─────────────────────────────── */
   // 车头端墙给门留出洞来，门推开后才看得见下一节车厢
@@ -286,6 +321,7 @@ export function buildSeatedCar(scene, maps = null) {
   const headSpecs = [];
   const tableSpecs = [];
   const legSpecs = [];
+  const trimSpecs = [];
 
   const seatInner = 0.52;   // 过道边
   const seatOuter = halfW - 0.06;
@@ -303,21 +339,29 @@ export function buildSeatedCar(scene, maps = null) {
         const segW = (seatW - segGap * (segN - 1)) / segN;
         for (let s = 0; s < segN; s++) {
           const sx = cx - seatW / 2 + segW / 2 + s * (segW + segGap);
-          seatSpecs.push(boxSpec(segW, 0.11, 0.46, sx, 0.44, z, 0, 0));
-          seatSpecs.push(boxSpec(segW, 0.54, 0.09, sx, 0.70, z + dir * 0.20, dir * 0.16, 0));
-          seatSpecs.push(boxSpec(segW, 0.05, 0.11, sx, 0.97, z + dir * 0.215, dir * 0.16, 0));
+          // 低多边形：座面与靠背切掉四角，边缘变成一块块平面
+          seatSpecs.push(facetSpec(segW, 0.11, 0.46, sx, 0.44, z, 0.08, 0, 0));
+          seatSpecs.push(facetSpec(segW, 0.54, 0.09, sx, 0.70, z + dir * 0.20, 0.07, dir * 0.16, 0));
+          seatSpecs.push(facetSpec(segW, 0.05, 0.11, sx, 0.97, z + dir * 0.215, 0.03, dir * 0.16, 0));
+          // 白布头巾：套在靠背顶上，硬座车厢最好认的一样东西
+          headSpecs.push(facetSpec(segW * 0.88, 0.098, 0.166, sx, 0.951, z + dir * 0.212, 0.02, dir * 0.16, 0));
         }
         // 四条细腿，让座椅下方透过去
         for (const lx of [-seatW / 2 + 0.07, seatW / 2 - 0.07]) {
           for (const lz of [z - 0.16, z + 0.16]) {
-            seatSpecs.push(boxSpec(0.045, 0.38, 0.045, cx + lx, 0.19, lz, 0, 0));
+            seatSpecs.push(facetSpec(0.045, 0.38, 0.045, cx + lx, 0.19, lz, 0.016, 0, 0));
           }
         }
       }
       // 中间小桌
-      tableSpecs.push(boxSpec(0.56, 0.045, 0.62, cx, 0.735, zc, 0, 0));
-      legSpecs.push(boxSpec(0.05, 0.70, 0.05, cx - 0.2, 0.36, zc, 0, 0));
-      legSpecs.push(boxSpec(0.05, 0.70, 0.05, cx + 0.2, 0.36, zc, 0, 0));
+      tableSpecs.push(facetSpec(0.56, 0.045, 0.62, cx, 0.735, zc, 0.075, 0, 0));
+      legSpecs.push(facetSpec(0.05, 0.70, 0.05, cx - 0.2, 0.36, zc, 0.02, 0, 0));
+      legSpecs.push(facetSpec(0.05, 0.70, 0.05, cx + 0.2, 0.36, zc, 0.02, 0, 0));
+      // 桌沿一圈铝包边
+      trimSpecs.push(facetSpec(0.56, 0.016, 0.022, cx, 0.763, zc - 0.30, 0.006, 0, 0));
+      trimSpecs.push(facetSpec(0.56, 0.016, 0.022, cx, 0.763, zc + 0.30, 0.006, 0, 0));
+      trimSpecs.push(facetSpec(0.022, 0.016, 0.60, cx - 0.27, 0.763, zc, 0.006, 0, 0));
+      trimSpecs.push(facetSpec(0.022, 0.016, 0.60, cx + 0.27, 0.763, zc, 0.006, 0, 0));
 
       // 碰撞：整组座椅 + 桌子合成一个盒
       colliders.push({
@@ -333,14 +377,17 @@ export function buildSeatedCar(scene, maps = null) {
   seatMesh.name = 'seats';
   root.add(seatMesh);
 
+  root.add(new THREE.Mesh(mergeGeometries(headSpecs), flat(new THREE.MeshLambertMaterial({ color: 0xcac3b3 }))));
+
 
 
   const tableMesh = new THREE.Mesh(mergeGeometries(tableSpecs),
-    new THREE.MeshPhongMaterial({ color: 0x4a4238, shininess: 40, specular: 0x2a2620 }));
+    flat(new THREE.MeshPhongMaterial({ color: 0x4a4238, shininess: 40, specular: 0x2a2620 })));
   root.add(tableMesh);
 
   const legMesh = new THREE.Mesh(mergeGeometries(legSpecs), M.metal);
   root.add(legMesh);
+  root.add(new THREE.Mesh(mergeGeometries(trimSpecs), M.rackEdge));
 
   /* ── 行李架 ──────────────────────────────────── */
   const rackSpecs = [];
@@ -348,16 +395,16 @@ export function buildSeatedCar(scene, maps = null) {
   for (const side of [-1, 1]) {
     const x = side * (halfW - 0.20);
     // 底板（比之前窄一点，压在上方不至于低头一片黑）
-    rackSpecs.push(boxSpec(0.36, 0.03, L - 2.4, x, 2.03, 0, 0, 0));
+    rackSpecs.push(facetSpec(0.36, 0.03, L - 2.4, x, 2.03, 0, 0.022, 0, 0));
     // 前沿栏杆
     railSpecs.push(boxSpec(0.026, 0.10, L - 2.4, x - side * 0.17, 2.07, 0, 0, 0));
     // 底部加强筋：从下面看是一道道横梁，而不是一块板
     for (let z = -9.9; z <= 9.91; z += 1.1) {
-      railSpecs.push(boxSpec(0.34, 0.05, 0.055, x, 1.996, z, 0, 0));
+      railSpecs.push(facetSpec(0.34, 0.05, 0.055, x, 1.996, z, 0.022, 0, 0));
     }
     // 支架
     for (const z of [-9.2, -6.2, -3.2, 0, 3.2, 6.2, 9.2]) {
-      railSpecs.push(boxSpec(0.03, 0.40, 0.03, x + side * 0.16, 1.81, z, 0, 0));
+      railSpecs.push(facetSpec(0.03, 0.40, 0.03, x + side * 0.16, 1.81, z, 0.015, 0, 0));
     }
   }
   root.add(new THREE.Mesh(mergeGeometries(rackSpecs), M.rackPlate));
@@ -375,13 +422,13 @@ export function buildSeatedCar(scene, maps = null) {
   const lampLightZ = [];
   for (let i = 0; i < bayCount; i++) {
     const zc = winCenters[i];
-    const shade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 1.70), M.lamp.clone());
+    const shade = new THREE.Mesh(facetGeom(0.24, 0.05, 1.70, 0.035), M.lamp.clone());
     shade.position.set(0, H - 0.085, zc);
     shade.material.transparent = true;
     root.add(shade);
 
     // 灯罩外壳：贴住天花板，两侧是深色铁皮，别做成一根横梁
-    const shell = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.075, 1.80), M.rack);
+    const shell = new THREE.Mesh(facetGeom(0.30, 0.075, 1.80, 0.05), M.rack);
     shell.position.set(0, H - 0.038, zc);
     root.add(shell);
 
@@ -400,7 +447,7 @@ export function buildSeatedCar(scene, maps = null) {
 
   /* ── 竖直扶手（车门两侧） ────────────────────────── */
   for (const x of [-0.72, 0.72]) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.35, 8), M.rack);
+    const bar = new THREE.Mesh(ngon(0.022, 1.35, 6), M.rack);
     bar.position.set(x, 1.55, -halfL + 0.45);
     root.add(bar);
   }
@@ -516,8 +563,9 @@ export function buildSeatedCar(scene, maps = null) {
   // 行李架上的一只帆布包
   {
     const bag = makeBag();
-    bag.position.set(-(halfW - 0.22), 2.13, winCenters[1] + 0.4);
-    bag.rotation.y = 0.12;
+    // 包身半高 0.15，架面顶在 2.045；横过来放，包长大致顺着货架方向
+    bag.position.set(-(halfW - 0.20), 2.198, winCenters[1] + 0.4);
+    bag.rotation.y = Math.PI / 2 + 0.10;
     addItem(bag, { id: 'bag', name: '帆布包', kind: '行李' });
   }
 
@@ -541,7 +589,7 @@ export function buildSeatedCar(scene, maps = null) {
   {
     const bottle = new THREE.Group();
     const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, 0.20, 14),
+      new THREE.CylinderGeometry(0.032, 0.032, 0.20, 8),
       new THREE.MeshPhongMaterial({
         color: 0xbcd2dc, shininess: 90, specular: 0xdfe9f0,
         transparent: true, opacity: 0.42, depthWrite: false,

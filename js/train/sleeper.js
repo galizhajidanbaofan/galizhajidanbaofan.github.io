@@ -6,6 +6,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import * as TX from './textures.js';
 import { makeCup, makeShoe, makeComb, makeTrunk, makeFlask } from './props.js';
+import { facetGeom, ngon, flat } from './lowpoly.js';
 
 export const SLEEPER = {
   L: 22.4, W: 3.0, H: 2.55,
@@ -134,6 +135,9 @@ export function buildSleeperCar(scene, maps = null) {
     glowBack: new THREE.MeshBasicMaterial({ color: 0x1f2a36 }),
   };
 
+  // 低多边形：统一分面着色，每块平面各自受光
+  for (const k of ['panel', 'berth', 'mat', 'sheet', 'towel', 'rack', 'rackEdge', 'metal']) flat(M[k]);
+
   const root = new THREE.Group();
   root.name = 'sleeper-car';
   scene.add(root);
@@ -185,6 +189,9 @@ export function buildSleeperCar(scene, maps = null) {
   const matSpecs = [];
   const railSpecs = [];
   const ladderSpecs = [];
+  const edgeSpecs = [];
+  const trimSpecs = [];
+  const blanketSpecs = [];
   const panelX = (S.berthX[0] + S.berthX[1]) / 2;
   const panelW = S.berthX[1] - S.berthX[0];
   const colOffset = S.gapZ / 2 + S.berthW / 2;   // 每列铺位中心相对隔间中心的偏移
@@ -192,13 +199,23 @@ export function buildSleeperCar(scene, maps = null) {
   for (let i = 0; i <= bayCount; i++) {
     const zb = bay0 + bayZ * i;
     panelSpecs.push(boxSpec(panelW, 2.30, 0.045, panelX, 1.16, zb));
+    // 隔板靠通道的立边包一道铝条，走道里看是一串竖线
+    edgeSpecs.push(facetGeom(0.05, 2.24, 0.078, 0.018)
+      .applyMatrix4(new THREE.Matrix4().makeTranslation(S.berthX[1] - 0.008, 1.14, zb)));
 
     // 隔板靠通道那一侧的立边，顺手当上下铺的扶手柱
     if (i > 0 && i < bayCount) {
-      ladderSpecs.push(boxSpec(0.03, 1.62, 0.03, S.berthX[1] + 0.04, 1.06, zb - 0.26));
-      ladderSpecs.push(boxSpec(0.03, 1.62, 0.03, S.berthX[1] + 0.04, 1.06, zb + 0.26));
+      // 爬梯：六边形立杆 + 五根六边形横档
+      for (const dz of [-0.26, 0.26]) {
+        ladderSpecs.push(ngon(0.016, 1.62, 6)
+          .applyMatrix4(new THREE.Matrix4().makeTranslation(S.berthX[1] + 0.04, 1.06, zb + dz)));
+      }
       for (let k = 0; k < 5; k++) {
-        ladderSpecs.push(boxSpec(0.03, 0.03, 0.52, S.berthX[1] + 0.04, 0.34 + k * 0.33, zb));
+        ladderSpecs.push(ngon(0.014, 0.52, 6).applyMatrix4(new THREE.Matrix4().compose(
+          new THREE.Vector3(S.berthX[1] + 0.04, 0.34 + k * 0.33, zb),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)),
+          new THREE.Vector3(1, 1, 1)
+        )));
       }
     }
   }
@@ -215,6 +232,20 @@ export function buildSleeperCar(scene, maps = null) {
         berthSpecs.push(boxSpec(panelW, 0.05, S.berthW, panelX, lv, bz));
         matSpecs.push(boxSpec(panelW - 0.10, 0.055, S.berthW - 0.09, panelX, lv + 0.045, bz));
         if (lv > 0.5) railSpecs.push(boxSpec(0.03, 0.17, S.berthW - 0.06, S.berthX[1] - 0.02, lv + 0.15, bz));
+
+        // 铺位前沿包一圈铝边
+        trimSpecs.push(facetGeom(0.034, 0.030, S.berthW, 0.012)
+          .applyMatrix4(new THREE.Matrix4().makeTranslation(S.berthX[1] - 0.017, lv, bz)));
+
+        // 叠好的毯子：压在靠窗那一头，每张歪一点
+        if (lv < 1.6) {
+          blanketSpecs.push(facetGeom(0.34, 0.075, S.berthW - 0.14, 0.026).applyMatrix4(
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(S.berthX[0] + 0.80, lv + 0.105, bz + (i % 2 ? 0.035 : -0.03)),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ((i * 7 + (dz > 0 ? 3 : 0)) % 5 - 2) * 0.045, 0)),
+              new THREE.Vector3(1, 1, 1)
+            )));
+        }
       }
     }
   }
@@ -224,6 +255,10 @@ export function buildSleeperCar(scene, maps = null) {
   root.add(new THREE.Mesh(mergeGeometries(matSpecs), M.mat));
   root.add(new THREE.Mesh(mergeGeometries(railSpecs), M.metal));
   root.add(new THREE.Mesh(mergeGeometries(ladderSpecs), M.metal));
+  root.add(new THREE.Mesh(mergeGeometries(edgeSpecs), M.rackEdge));
+  root.add(new THREE.Mesh(mergeGeometries(trimSpecs), M.rackEdge));
+  root.add(new THREE.Mesh(mergeGeometries(blanketSpecs),
+    flat(new THREE.MeshLambertMaterial({ color: 0xb3b0a6 }))));
 
   // 枕头：靠窗那一头上铺各一只
   {
@@ -279,9 +314,9 @@ export function buildSleeperCar(scene, maps = null) {
     const zL = halfL - lobby / 2 - 0.30;
 
     // 洗手台（左）：柜体、台面、盆、镜子
-    put(new THREE.BoxGeometry(0.42, 0.78, 0.92), M.rack, -1.24, 0.39, zL);
-    put(new THREE.BoxGeometry(0.46, 0.05, 0.96), M.metal, -1.24, 0.805, zL);
-    put(new THREE.BoxGeometry(0.34, 0.06, 0.72), M.rack, -1.24, 0.835, zL);
+    put(facetGeom(0.42, 0.78, 0.92, 0.03), M.rack, -1.24, 0.39, zL);
+    put(facetGeom(0.46, 0.05, 0.96, 0.018), M.metal, -1.24, 0.805, zL);
+    put(facetGeom(0.34, 0.06, 0.72, 0.02), M.rack, -1.24, 0.835, zL);
     // 毛巾杆 + 搭着的毛巾（公共洗手台不放镜子，换成更耐看的挂件）
     put(new THREE.BoxGeometry(0.030, 0.030, 0.76), M.rackEdge, -1.455, 1.54, zL);
     put(new THREE.BoxGeometry(0.022, 0.16, 0.022), M.rackEdge, -1.455, 1.46, zL - 0.30);
@@ -290,9 +325,9 @@ export function buildSleeperCar(scene, maps = null) {
     colliders.push({ minX: -1.48, maxX: -1.00, minZ: zL - 0.50, maxZ: zL + 0.50 });
 
     // 开水炉（右）
-    put(new THREE.BoxGeometry(0.36, 1.04, 0.52), M.rackEdge, 1.30, 0.52, zL);
-    put(new THREE.BoxGeometry(0.32, 0.08, 0.48), M.metal, 1.30, 1.08, zL);
-    put(new THREE.BoxGeometry(0.06, 0.06, 0.06), M.lamp, 1.30, 1.00, zL + 0.22);
+    put(facetGeom(0.36, 1.04, 0.52, 0.03), M.rackEdge, 1.30, 0.52, zL);
+    put(facetGeom(0.32, 0.08, 0.48, 0.018), M.metal, 1.30, 1.08, zL);
+    put(ngon(0.032, 0.05, 6), M.lamp, 1.30, 1.00, zL + 0.22);
     colliders.push({ minX: 1.10, maxX: 1.48, minZ: zL - 0.30, maxZ: zL + 0.30 });
 
     // 门厅顶灯
