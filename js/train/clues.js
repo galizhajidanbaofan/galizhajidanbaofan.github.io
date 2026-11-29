@@ -79,7 +79,7 @@ export const CLUES = {
     ],
   },
   mug: {
-    code: 'SL-06', title: '搪瓷缸', kind: '遗留物',
+    code: 'HS-10', title: '搪瓷缸', kind: '遗留物',
     body: [
       '白底蓝边，底部印着工厂的logo和年份，——1999',
     ],
@@ -91,7 +91,7 @@ export const CLUES = {
     ],
   },
   folder: {
-    code: 'SL-08', title: '文件袋', kind: '遗留物',
+    code: 'HS-11', title: '文件袋', kind: '遗留物',
     body: [
       '牛皮纸袋，封口缠白线，文件内容几乎都被黑笔涂满了，难以辨识',
     ],
@@ -105,7 +105,7 @@ export const CLUES = {
     ],
   },
   idcard: {
-    code: 'DC-02', title: '污染的身份证', kind: '证件', photo: 'idcard', dirty: true,
+    code: 'HS-12', title: '污染的身份证', kind: '证件', photo: 'idcard', dirty: true,
     body: [
       '一张身份证，被丢在了桌子下面，但是已经被污染得看不清了，要是能洗干净就好了',
     ],
@@ -128,6 +128,12 @@ export const CLUES = {
     code: 'HS-09', title: '血迹', kind: '现场',
     body: [
       '血从躯干底下洇出来，位置大概对应到心脏，已经干了',
+    ],
+  },
+  'wc-sink': {
+    code: 'HS-13', title: '洗手台', kind: '现场',
+    body: [
+      '台面崩了一角，茬口还新，还有一窝水在槽里面',
     ],
   },
 };

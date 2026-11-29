@@ -345,13 +345,6 @@ const SITE_NOTES = {
       '坐圈是凉的，水箱盖歪着，里面是空的，看来很久都没人用过',
     ],
   },
-  'wc-sink': {
-    title: '洗手台',
-    kind: '设施',
-    body: [
-      '台面崩了一角，茬口还新，还有一窝水在槽里面',
-    ],
-  },
   'wc-mirror': {
     title: '镜子',
     kind: '设施',
@@ -754,6 +747,437 @@ function closeBoard() {
   if (controlHint) controlHint.textContent = HINT_IDLE;
 }
 
+/* ── 推理板：把已归档的线索摊开，连起来推 ─────────── */
+const INFO_NOTE = {
+  code: 'HS-00',
+  title: '九号车厢须知',
+  kind: '文件',
+  lines: [
+    '一、本车厢内的时间不会前进，请勿据此计算行程。',
+    '二、随身携带的■■■■请自行保管，离开时不得带走他人的物品。',
+    '三、车厢里的东西属于更早的乘客，请勿移动、请勿带走。',
+  ],
+  body: ['一份钉在墙上的打印件，末尾几处被墨水涂黑了。'],
+};
+
+const CONCLUSIONS = {
+  th01: {
+    code: 'TH-01', title: '年代不一', kind: '推论',
+    body: ['来自各个时代的物件突兀地齐聚在同一辆火车上，会是巧合吗？'],
+  },
+  th02: {
+    code: 'TH-02', title: '随身物品', kind: '推论',
+    body: ['须知中留下的涂黑部分或许就是“随身物品”，这些不同年代的东西应该都是前人离开时留下的'],
+  },
+  th03: {
+    code: 'TH-03', title: '致命伤', kind: '推论',
+    body: ['死者死于心脏致命贯穿伤，厕所确认为第一现场，有打斗痕迹'],
+  },
+};
+
+// 连线配方：need 里的 id 全部选中才成立，一次不多一次不少
+const REASON_RULES = [
+  { need: ['cup', 'paper', 'bag', 'bottle'], out: 'th01' },   // HS-01 HS-02 HS-03 HS-06
+  { need: ['wc-body', 'wc-blood', 'wc-sink'], out: 'th03' },  // HS-08 HS-09 洗手台
+  { need: ['hs00', 'th01'], out: 'th02' },                    // 须知 + TH-01
+];
+
+const reasonEl = document.getElementById('reason');
+const reasonStage = document.getElementById('reasonStage');
+const reasonFit = document.getElementById('reasonFit');
+const reasonCanvas = document.getElementById('reasonCanvas');
+const reasonLines = document.getElementById('reasonLines');
+const reasonSub = document.getElementById('reasonSub');
+const reasonToastEl = document.getElementById('reasonToast');
+const reasonBtn = document.getElementById('reasonBtn');
+const reasonNum = document.getElementById('reasonNum');
+
+const REASON_W = 1040;
+let woodURL = '';
+const REASON_H = 980;
+const deduced = new Set();
+const picked = [];
+const lockedSets = []; // 推理成立后留在线索之间的连线（雾蓝）
+let reasonOpen = false;
+let toastTimer = 0;
+let reasonScale = 1;
+let zTop = 2;
+const positions = new Map(); // 卡片在板面上的自由位置（画布坐标）
+
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function reasonNodeList() {
+  const list = [{ key: 'hs00', type: 'note', data: INFO_NOTE }];
+  const keys = Object.keys(CLUES).filter(function (k) { return seen.has(k); });
+  keys.sort(function (a, b) { return hashStr(a) - hashStr(b); });
+  keys.forEach(function (k) { list.push({ key: k, type: 'polaroid', data: CLUES[k] }); });
+  const done = Array.from(deduced);
+  done.sort(function (a, b) { return hashStr(a) - hashStr(b); });
+  done.forEach(function (k) { list.push({ key: k, type: 'sticky', data: CONCLUSIONS[k] }); });
+  return list;
+}
+
+// 须知钉在正中间，线索围着它贴成两左两右四列
+function slotPos(i) {
+  if (i === 0) return { x: Math.round((REASON_W - 182) / 2), y: 336 };
+  const j = i - 1;
+  const cols = [40, 246, 640, 846];
+  const col = j % 4, row = Math.floor(j / 4);
+  return { x: cols[col], y: 26 + row * 188 };
+}
+
+// 警局那种软木板/旧木板：横板缝 + 木纹 + 结疤 + 颗粒
+function woodTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 1024;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#5b3f27'; g.fillRect(0, 0, 1024, 1024);
+  const planks = 4, ph = 1024 / planks;
+  const tones = ['#6a4a2d', '#5e4027', '#71502f', '#563a24'];
+  for (let p = 0; p < planks; p++) {
+    const y0 = p * ph;
+    const grd = g.createLinearGradient(0, y0, 0, y0 + ph);
+    grd.addColorStop(0, tones[p % tones.length]);
+    grd.addColorStop(0.45, tones[(p + 2) % tones.length]);
+    grd.addColorStop(1, tones[(p + 1) % tones.length]);
+    g.fillStyle = grd; g.fillRect(0, y0, 1024, ph);
+    // 木纹
+    for (let k = 0; k < 46; k++) {
+      const y = y0 + 6 + Math.random() * (ph - 12);
+      g.strokeStyle = 'rgba(30,18,10,' + (0.05 + Math.random() * 0.1).toFixed(3) + ')';
+      g.lineWidth = 0.6 + Math.random() * 2.2;
+      g.beginPath();
+      g.moveTo(-20, y);
+      for (let x = 0; x <= 1080; x += 60) {
+        g.quadraticCurveTo(x + 30, y + (Math.random() - 0.5) * 9, x + 60, y + (Math.random() - 0.5) * 6);
+      }
+      g.stroke();
+    }
+    // 结疤
+    if (Math.random() < 0.85) {
+      const kx = 80 + Math.random() * 860, ky = y0 + 30 + Math.random() * (ph - 60);
+      for (let i = 5; i > 0; i--) {
+        g.strokeStyle = 'rgba(28,16,8,' + (0.07 * i).toFixed(3) + ')';
+        g.lineWidth = 1.4;
+        g.beginPath(); g.ellipse(kx, ky, i * 9, i * 5.5, 0.3, 0, Math.PI * 2); g.stroke();
+      }
+    }
+    // 板缝
+    g.strokeStyle = 'rgba(20,12,6,.65)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, y0 + ph - 1); g.lineTo(1024, y0 + ph - 1); g.stroke();
+    g.strokeStyle = 'rgba(255,214,168,.10)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(0, y0 + ph + 2); g.lineTo(1024, y0 + ph + 2); g.stroke();
+  }
+  // 颗粒与暗角
+  for (let i = 0; i < 4200; i++) {
+    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0' : '255,236,205') + ',' + (Math.random() * 0.05).toFixed(3) + ')';
+    g.fillRect(Math.random() * 1024, Math.random() * 1024, 1.4, 1.4);
+  }
+  const vig = g.createRadialGradient(512, 470, 260, 512, 470, 760);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = vig; g.fillRect(0, 0, 1024, 1024);
+  return cv.toDataURL('image/jpeg', 0.86);
+}
+
+function updateReasonSub() {
+  if (reasonSub) reasonSub.textContent = '选中 ' + picked.length + ' 件 · 已推出 ' + deduced.size + ' 条';
+  if (reasonNum) reasonNum.textContent = String(Array.from(deduced).length);
+}
+
+function renderReason() {
+  if (!reasonCanvas) return;
+  Array.prototype.slice.call(reasonCanvas.querySelectorAll('.rn')).forEach(function (n) { n.remove(); });
+  const list = reasonNodeList();
+  const pickedSet = new Set(picked);
+  list.forEach(function (node, i) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'rn ' + (node.type === 'polaroid' ? 'rn--polaroid' : node.type === 'note' ? 'rn--paper' : 'rn--sticky');
+    el.dataset.key = node.key;
+    const p = positions.get(node.key) || slotPos(i);
+    const rot = ((hashStr(node.key) % 7) - 3) * 1.1;
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    el.style.setProperty('--rot', rot.toFixed(1) + 'deg');
+    if (pickedSet.has(node.key)) el.classList.add('is-picked');
+
+    if (node.type === 'polaroid') {
+      el.innerHTML = '<span class="rn__art"></span><span class="rn__cap"></span><span class="rn__code"></span>';
+      el.querySelector('.rn__art').appendChild(artFor(node.data.title, node.data.kind, node.data.photo || node.key, node.data.dirty));
+      el.querySelector('.rn__cap').textContent = node.data.title;
+      el.querySelector('.rn__code').textContent = node.data.code || '';
+    } else if (node.type === 'note') {
+      el.innerHTML = '<b class="rn__papertitle"></b><i class="rn__papercode"></i>';
+      el.querySelector('.rn__papertitle').textContent = node.data.title;
+      el.querySelector('.rn__papercode').textContent = node.data.code;
+      node.data.lines.forEach(function (t) {
+        const s = document.createElement('span');
+        s.className = 'rn__paperline';
+        s.textContent = t;
+        el.appendChild(s);
+      });
+    } else {
+      el.innerHTML = '<b class="rn__stickycode"></b>';
+      el.querySelector('.rn__stickycode').textContent = node.data.code + ' · ' + node.data.title;
+      node.data.body.forEach(function (t) {
+        const s = document.createElement('span');
+        s.className = 'rn__stickytext';
+        s.textContent = t;
+        el.appendChild(s);
+      });
+    }
+
+    el.addEventListener('pointerdown', function (e) { startDrag(e, el); });
+    reasonCanvas.appendChild(el);
+  });
+  layoutReason();
+  drawReasonLines(false);
+  updateReasonSub();
+}
+
+function layoutReason() {
+  if (!reasonStage || !reasonFit || !reasonCanvas) return;
+  if (!woodURL) {
+    woodURL = woodTexture();
+    reasonCanvas.style.backgroundImage = 'url(' + woodURL + ')';
+    reasonCanvas.style.backgroundSize = 'cover';
+    reasonCanvas.style.backgroundPosition = 'center';
+  }
+  const stageW = reasonStage.clientWidth || (window.innerWidth - 40);
+  const avail = Math.max(320, stageW - 24);
+  const s = Math.min(1, avail / REASON_W);
+  reasonFit.style.width = Math.round(REASON_W * s) + 'px';
+  reasonFit.style.height = Math.round(REASON_H * s) + 'px';
+  reasonCanvas.style.width = REASON_W + 'px';
+  reasonCanvas.style.height = REASON_H + 'px';
+  reasonCanvas.style.transform = 'scale(' + s + ')';
+  if (reasonLines) reasonLines.setAttribute('viewBox', '0 0 ' + REASON_W + ' ' + REASON_H);
+  reasonScale = s;
+}
+
+/* 卡片可以随意摆；按下不动就算勾选，拖过 4px 才算搬动 */
+function startDrag(e, el) {
+  if (e.button != null && e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const key = el.dataset.key;
+  const startX = e.clientX, startY = e.clientY;
+  const baseX = el.offsetLeft, baseY = el.offsetTop;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let moved = false;
+  let raf = 0;
+  el.style.zIndex = String(++zTop);
+  el.setPointerCapture && el.setPointerCapture(e.pointerId);
+
+  function onMove(ev) {
+    const dx = (ev.clientX - startX) / reasonScale;
+    const dy = (ev.clientY - startY) / reasonScale;
+    if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+    moved = true;
+    el.classList.add('is-dragging');
+    const nx = Math.max(0, Math.min(REASON_W - w, baseX + dx));
+    const ny = Math.max(0, Math.min(REASON_H - h, baseY + dy));
+    el.style.left = Math.round(nx) + 'px';
+    el.style.top = Math.round(ny) + 'px';
+    positions.set(key, { x: Math.round(nx), y: Math.round(ny) });
+    if (!raf) raf = requestAnimationFrame(function () { raf = 0; drawReasonLines(false); });
+  }
+
+  function onUp(ev) {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    el.classList.remove('is-dragging');
+    if (moved) { drawReasonLines(false); return; }
+    togglePick(key, true);
+  }
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+
+function drawReasonLines(animate) {
+  if (!reasonLines) return;
+  reasonLines.innerHTML = '';
+  // 先把已成立的链条铺上去，再画当前这条红线
+  lockedSets.forEach(function (set) {
+    for (let i = 1; i < set.length; i++) {
+      const a = reasonCanvas.querySelector('.rn[data-key="' + set[i - 1] + '"]');
+      const b = reasonCanvas.querySelector('.rn[data-key="' + set[i] + '"]');
+      if (!a || !b) continue;
+      // 钉好的绳子自然下垂一点
+      const ax = a.offsetLeft + a.offsetWidth / 2, ay = a.offsetTop;
+      const bx = b.offsetLeft + b.offsetWidth / 2, by = b.offsetTop;
+      const sag = Math.min(46, 12 + Math.hypot(bx - ax, by - ay) * 0.06);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', 'M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + ((ay + by) / 2 + sag * 2) + ' ' + bx + ' ' + by);
+      line.setAttribute('fill', 'none');
+      line.setAttribute('class', 'is-locked');
+      reasonLines.appendChild(line);
+    }
+  });
+  const pts = [];
+  picked.forEach(function (k) {
+    const el = reasonCanvas.querySelector('.rn[data-key="' + k + '"]');
+    if (el) pts.push({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop });
+  });
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+    line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    line.style.strokeDasharray = len;
+    if (animate) {
+      line.style.strokeDashoffset = len;
+      requestAnimationFrame(function () {
+        line.style.transition = 'stroke-dashoffset .5s ease-out';
+        line.style.strokeDashoffset = 0;
+      });
+    }
+    reasonLines.appendChild(line);
+  }
+}
+
+// 在重心附近挑一块不压住既有卡片的地方
+function findFreeSpot(cx, cy, w, h) {
+  const boxes = [];
+  Array.prototype.slice.call(reasonCanvas.querySelectorAll('.rn')).forEach(function (n) {
+    boxes.push({ l: n.offsetLeft, t: n.offsetTop, r: n.offsetLeft + n.offsetWidth, b: n.offsetTop + n.offsetHeight });
+  });
+  const offsets = [[0, 112], [196, 0], [-196, 0], [0, -124], [196, 112], [-196, 112], [0, 236], [196, -124], [-196, -124], [0, 360]];
+  for (let i = 0; i < offsets.length; i++) {
+    const x = Math.max(8, Math.min(REASON_W - w - 8, Math.round(cx - w / 2 + offsets[i][0])));
+    const y = Math.max(8, Math.min(REASON_H - h - 8, Math.round(cy - h / 2 + offsets[i][1])));
+    const hit = boxes.some(function (b) { return x < b.r + 6 && x + w > b.l - 6 && y < b.b + 6 && y + h > b.t - 6; });
+    if (!hit) return { x: x, y: y };
+  }
+  let best = null, bestArea = Infinity;
+  for (let y = 8; y <= REASON_H - h - 8; y += 52) {
+    for (let x = 8; x <= REASON_W - w - 8; x += 52) {
+      let area = 0;
+      boxes.forEach(function (b) {
+        const ox = Math.min(x + w, b.r) - Math.max(x, b.l);
+        const oy = Math.min(y + h, b.b) - Math.max(y, b.t);
+        if (ox > 0 && oy > 0) area += ox * oy;
+      });
+      if (area === 0) return { x: x, y: y };
+      if (area < bestArea) { bestArea = area; best = { x: x, y: y }; }
+    }
+  }
+  return best || { x: 8, y: 8 };
+}
+
+function togglePick(key, redraw) {
+  const i = picked.indexOf(key);
+  if (i >= 0) picked.splice(i, 1); else picked.push(key);
+  const el = reasonCanvas.querySelector('.rn[data-key="' + key + '"]');
+  if (el) el.classList.toggle('is-picked', picked.indexOf(key) >= 0);
+  if (redraw !== false) drawReasonLines(true);
+  updateReasonSub();
+}
+
+function reasonToast(text, ok) {
+  if (!reasonToastEl) return;
+  clearTimeout(toastTimer);
+  reasonToastEl.textContent = text;
+  reasonToastEl.classList.toggle('is-ok', !!ok);
+  reasonToastEl.classList.add('is-on');
+  toastTimer = setTimeout(function () { reasonToastEl.classList.remove('is-on'); }, 2000);
+}
+
+function reasonFail() {
+  reasonToast('推理失败，理清思路再尝试', false);
+  if (reasonEl) {
+    reasonEl.classList.remove('is-shake');
+    void reasonEl.offsetWidth;
+    reasonEl.classList.add('is-shake');
+  }
+}
+
+function tryDeduce() {
+  let rule = null;
+  if (picked.length >= 2) {
+    const key = picked.slice().sort().join('|');
+    rule = REASON_RULES.find(function (r) { return r.need.slice().sort().join('|') === key; }) || null;
+  }
+  if (!rule || deduced.has(rule.out)) { reasonFail(); return; }
+  // 结论贴在所连线索的重心旁边，别飞到板子角落
+  let cx = 0, cy = 0, n = 0;
+  picked.forEach(function (k) {
+    const el = reasonCanvas.querySelector('.rn[data-key="' + k + '"]');
+    if (!el) return;
+    cx += el.offsetLeft + el.offsetWidth / 2;
+    cy += el.offsetTop + el.offsetHeight / 2;
+    n++;
+  });
+  if (n) positions.set(rule.out, findFreeSpot(cx / n, cy / n, 168, 116));
+  deduced.add(rule.out);
+  lockedSets.push(picked.slice());
+  picked.length = 0;
+  renderReason();
+  const el = reasonCanvas.querySelector('.rn[data-key="' + rule.out + '"]');
+  if (el) {
+    el.classList.add('is-new');
+    setTimeout(function () { el.classList.remove('is-new'); }, 1000);
+  }
+  reasonToast('推理成立，' + CONCLUSIONS[rule.out].code + ' 已贴到板面', true);
+  updateReasonSub();
+}
+
+function openReason() {
+  if (boardOpen) closeBoard();
+  if (recOpen) closeRecord();
+  picked.length = 0;
+  reasonEl.classList.add('is-on');
+  reasonEl.setAttribute('aria-hidden', 'false');
+  reasonOpen = true;
+  renderReason();
+  requestAnimationFrame(function () { layoutReason(); drawReasonLines(false); });
+  if (controlHint) controlHint.textContent = HINT_REASON;
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+
+function closeReason() {
+  if (!reasonOpen) return;
+  picked.length = 0;
+  reasonEl.classList.remove('is-on');
+  reasonEl.setAttribute('aria-hidden', 'true');
+  reasonOpen = false;
+  if (controlHint) controlHint.textContent = HINT_IDLE;
+}
+
+reasonBtn.addEventListener('click', function (e) {
+  e.stopPropagation();
+  if (reasonOpen) closeReason(); else openReason();
+});
+document.getElementById('reasonClose').addEventListener('click', closeReason);
+document.getElementById('reasonGo').addEventListener('click', tryDeduce);
+reasonStage.addEventListener('click', function (e) {
+  if (e.target !== reasonStage && !e.target.classList.contains('reason__fit')) return;
+  picked.length = 0;
+  Array.prototype.slice.call(reasonCanvas.querySelectorAll('.rn.is-picked')).forEach(function (n) { n.classList.remove('is-picked'); });
+  drawReasonLines(false);
+  updateReasonSub();
+});
+window.addEventListener('resize', function () { if (reasonOpen) { layoutReason(); drawReasonLines(false); } });
+
+window.__train.reason = {
+  open: openReason,
+  close: closeReason,
+  deduce: tryDeduce,
+  pick: function (k) { togglePick(k, true); },
+  nodes: reasonNodeList,
+  deduced: deduced,
+};
+
 document.getElementById('boardBtn').addEventListener('click', function (e) {
   e.stopPropagation();
   if (boardOpen) closeBoard(); else openBoard();
@@ -761,8 +1185,10 @@ document.getElementById('boardBtn').addEventListener('click', function (e) {
 document.getElementById('boardClose').addEventListener('click', closeBoard);
 window.addEventListener('keydown', function (e) {
   if (e.code === 'Tab') { e.preventDefault(); if (boardOpen) closeBoard(); else openBoard(); }
-  else if (e.code === 'Escape' && boardOpen) {
-    if (recOpen) closeRecord(); else closeBoard();
+  else if (e.code === 'CapsLock') { e.preventDefault(); if (reasonOpen) closeReason(); else openReason(); }
+  else if (e.code === 'Escape') {
+    if (reasonOpen) closeReason();
+    else if (boardOpen) { if (recOpen) closeRecord(); else closeBoard(); }
   }
 });
 
@@ -787,11 +1213,14 @@ document.addEventListener('visibilitychange', () => {
 /* 提示文案按端区分 */
 const controlHint = document.getElementById('controlHint');
 const HINT_IDLE = isTouch
-  ? '拖动移动 · 划屏转视角 · 点名字记录 · 右上角证据板'
-  : 'W A S D 移动 · 鼠标转视角 · Shift 快走 · Tab 证据板';
+  ? '拖动移动 · 划屏转视角 · 点名字记录 · 右上角证据板 / 推理'
+  : 'W A S D 移动 · 鼠标转视角 · Shift 快走 · Tab 证据板 · Caps 推理';
 const HINT_BOARD = isTouch
   ? '点照片打开记录 · 点「合上」收起'
   : '点击照片翻面 · Tab 或 Esc 合上 · ← → 翻页';
+const HINT_REASON = isTouch
+  ? '点线索连起来 · 两件以上再点「推理」·「合上」收起'
+  : '点线索连起来 · 点「推理」得出结论 · Esc 合上';
 if (controlHint) controlHint.textContent = HINT_IDLE;
 
 /* 录制时间码：档案回放的外壳，从 00:00:00 起爬 */

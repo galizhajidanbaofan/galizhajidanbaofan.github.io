@@ -33,6 +33,7 @@
       <span class="hud__tc" id="timecode">00:00:00</span>
     </div>
     <button class="hud__board" id="boardBtn" type="button">证据板 <b id="boardNum">0</b>/<span id="boardTotal">19</span></button>
+    <button class="hud__board hud__board--reason" id="reasonBtn" type="button">推理 <b id="reasonNum">0</b></button>
   </div>
 
   <div class="crosshair" id="crosshair" aria-hidden="true"></div>
@@ -80,6 +81,26 @@
         <div class="rec__foot"><span id="recCount"></span></div>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="reason" id="reason" aria-hidden="true">
+  <div class="reason__inner">
+    <div class="board__head">
+      <span class="board__title">推理板</span>
+      <span class="board__sub" id="reasonSub">选中 0 件 · 已推出 0 条</span>
+      <button class="reason__go" id="reasonGo" type="button">推理</button>
+      <button class="board__close" id="reasonClose" type="button">合上</button>
+    </div>
+    <div class="reason__stage" id="reasonStage">
+      <div class="reason__fit" id="reasonFit">
+        <div class="reason__canvas" id="reasonCanvas">
+          <svg class="reason__lines" id="reasonLines" viewBox="0 0 1040 900" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+      </div>
+    </div>
+    <p class="board__credit">连接两件及以上线索进行推理，以接近真相。</p>
+    <div class="reason__toast" id="reasonToast" role="status" aria-live="polite"></div>
   </div>
 </div>
 

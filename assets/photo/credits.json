@@ -156,5 +156,13 @@
     "bytes": 272320,
     "width": 1000,
     "height": 750
+  },
+  "wc-sink": {
+    "file": "wc-sink.jpg",
+    "bytes": 71675,
+    "source": "https://www.europeana.eu/item/1176/item_AWDUDDRVFDUOQSEENDPA6OOYV67KMFU5",
+    "title": "Waschbecken mit Armatur",
+    "license": "CC BY 4.0",
+    "artist": "Europeana provider 1176"
   }
 }
