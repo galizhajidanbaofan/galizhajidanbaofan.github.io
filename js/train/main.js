@@ -464,6 +464,24 @@ canvas.addEventListener('pointerup', function (e) {
   else if (info) openInspect(info);
 });
 
+// 触屏端：准星下面那行名字本身就能点，免得不小心划出 16px 判成拖视角
+function collectTarget(info) {
+  if (!info) return;
+  if (info.kind === 'door') toggleDoor(info);
+  else if (info.kind === 'sink') tryWash(info);
+  else openInspect(info);
+}
+
+if (isTouch) {
+  hintEl.classList.add('is-tappable');
+  hintEl.addEventListener('pointerup', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (inspecting || boardOpen || !currentTarget) return;
+    collectTarget(currentTarget);
+  });
+}
+
 /* ── 门：点一下滑开，再点一下滑回；门洞挡板跟着增减 ── */
 function updateDoors(dt) {
   for (const d of allDoors) {
@@ -531,6 +549,8 @@ const boardEl = document.getElementById('board');
 const boardGrid = document.getElementById('boardGrid');
 const boardSub = document.getElementById('boardSub');
 const boardNum = document.getElementById('boardNum');
+const boardTotal = document.getElementById('boardTotal');
+if (boardTotal) boardTotal.textContent = String(TOTAL_CLUES);
 let boardOpen = false;
 
 function postFx(x) {
@@ -640,7 +660,7 @@ function renderBoard() {
     const card = document.createElement('div');
     card.className = 'polaroid';
     card.style.setProperty('--rot', (((i * 37) % 7) - 3) + 'deg');
-    card.title = '翻面看记录';
+    card.title = isTouch ? '点开记录' : '翻面看记录';
 
     const flip = document.createElement('div');
     flip.className = 'polaroid__flip';
@@ -677,14 +697,48 @@ function renderBoard() {
     cap.textContent = c.title;
     card.appendChild(cap);
 
-    card.addEventListener('click', () => card.classList.toggle('is-flipped'));
+    card.addEventListener('click', () => {
+      if (isTouch) openRecord(k);
+      else card.classList.toggle('is-flipped');
+    });
     boardGrid.appendChild(card);
   });
   boardSub.textContent = '已归档 ' + seenCount() + ' / ' + TOTAL_CLUES;
 }
 
+/* 触屏端：点一张拍立得，直接在板上摊开这张记录，不用翻面 */
+const recEl = document.getElementById('rec');
+const recCode = document.getElementById('recCode');
+const recKind = document.getElementById('recKind');
+const recTitle = document.getElementById('recTitle');
+const recBody = document.getElementById('recBody');
+const recCount = document.getElementById('recCount');
+let recOpen = false;
+
+function openRecord(key) {
+  const c = CLUES[key];
+  if (!c) return;
+  recCode.textContent = c.code || '现场';
+  recKind.textContent = c.kind || '现场';
+  recTitle.textContent = c.title;
+  recBody.innerHTML = (c.body || []).map(function (p) { return '<p>' + p + '</p>'; }).join('');
+  recCount.textContent = '已归档 ' + seenCount() + ' / ' + TOTAL_CLUES;
+  recEl.hidden = false;
+  recOpen = true;
+}
+
+function closeRecord() {
+  if (!recOpen) return;
+  recEl.hidden = true;
+  recOpen = false;
+}
+
+recEl.addEventListener('click', function (e) { if (e.target === recEl) closeRecord(); });
+document.getElementById('recClose').addEventListener('click', closeRecord);
+
 function openBoard() {
   renderBoard();
+  closeRecord();
   boardEl.classList.add('is-on');
   boardEl.setAttribute('aria-hidden', 'false');
   boardOpen = true;
@@ -693,6 +747,7 @@ function openBoard() {
 }
 
 function closeBoard() {
+  closeRecord();
   boardEl.classList.remove('is-on');
   boardEl.setAttribute('aria-hidden', 'true');
   boardOpen = false;
@@ -706,7 +761,9 @@ document.getElementById('boardBtn').addEventListener('click', function (e) {
 document.getElementById('boardClose').addEventListener('click', closeBoard);
 window.addEventListener('keydown', function (e) {
   if (e.code === 'Tab') { e.preventDefault(); if (boardOpen) closeBoard(); else openBoard(); }
-  else if (e.code === 'Escape' && boardOpen) closeBoard();
+  else if (e.code === 'Escape' && boardOpen) {
+    if (recOpen) closeRecord(); else closeBoard();
+  }
 });
 
 frame();
@@ -730,10 +787,10 @@ document.addEventListener('visibilitychange', () => {
 /* 提示文案按端区分 */
 const controlHint = document.getElementById('controlHint');
 const HINT_IDLE = isTouch
-  ? '拖动移动 · 划屏转视角 · 右上角证据板'
+  ? '拖动移动 · 划屏转视角 · 点名字记录 · 右上角证据板'
   : 'W A S D 移动 · 鼠标转视角 · Shift 快走 · Tab 证据板';
 const HINT_BOARD = isTouch
-  ? '点照片翻面 · 再点合上'
+  ? '点照片打开记录 · 点「合上」收起'
   : '点击照片翻面 · Tab 或 Esc 合上 · ← → 翻页';
 if (controlHint) controlHint.textContent = HINT_IDLE;
 

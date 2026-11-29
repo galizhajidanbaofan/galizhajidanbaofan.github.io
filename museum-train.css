@@ -160,6 +160,18 @@ html, body {
   transform: translateX(-50%) translateY(0);
 }
 
+/* 触屏端：这行名字本身就是按钮，得能接住触摸 */
+.hint.is-tappable { pointer-events: auto; }
+
+/* 触屏上把名字做成 44px 级别的点击目标 */
+@media (pointer: coarse) {
+  .hint.is-tappable {
+    padding: 11px 18px;
+    font-size: 13px;
+    letter-spacing: .12em;
+  }
+}
+
 .hud__bottom {
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -575,6 +587,7 @@ body.is-inspecting .hint { opacity: 0; }
 /* ── 证据板：拍立得墙 ─────────────────────────────── */
 .hud__board {
   position: absolute; top: 62px; right: 22px;
+  pointer-events: auto;
   appearance: none; cursor: pointer;
   border: 1px solid rgba(226, 235, 245, .22);
   background: rgba(8, 12, 17, .62);
@@ -594,6 +607,7 @@ body.is-inspecting .hint { opacity: 0; }
 }
 .board.is-on { display: grid; }
 .board__inner {
+  position: relative;
   width: min(1180px, 94vw); max-height: 88vh;
   display: flex; flex-direction: column;
   border: 1px solid rgba(226, 235, 245, .16);
@@ -703,5 +717,55 @@ body.is-inspecting .hint { opacity: 0; }
 }
 .polaroid.is-flipped .polaroid__flip { transform: rotateY(180deg); }
 .polaroid.is-flipped .polaroid__cap { display: none; }
+
+/* ── 触屏端：点准星上的名字就能收，点照片直接摊开记录 ───── */
+.hint { pointer-events: none; }
+.hint.is-tappable { pointer-events: auto; cursor: pointer; }
+.hint.is-tappable::after { content: ' · 记录'; color: var(--blue-bright); }
+
+.rec {
+  position: absolute; inset: 0; z-index: 6;
+  display: grid; place-items: center;
+  padding: 14px;
+  background: rgba(4, 7, 10, .82);
+}
+.rec[hidden] { display: none; }
+.rec__card {
+  width: min(440px, 100%); max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 18px 14px;
+  background: linear-gradient(180deg, #eceae3, #dedbd2);
+  border: 1px solid rgba(226, 235, 245, .18);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .72);
+  color: #2b323a;
+  font-family: "Songti SC", "SimSun", serif;
+  -webkit-overflow-scrolling: touch;
+}
+.rec__head {
+  display: flex; align-items: baseline; gap: 10px;
+  padding-bottom: 8px; border-bottom: 1px solid rgba(43, 50, 58, .18);
+}
+.rec__code { font: 600 10px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; color: #4a5663; }
+.rec__kind { font-size: 10px; letter-spacing: .14em; color: #6d7783; }
+.rec__close {
+  margin-left: auto; appearance: none; cursor: pointer;
+  border: 0; background: transparent; color: #4a5663;
+  font: inherit; font-size: 17px; line-height: 1; padding: 0 2px;
+}
+.rec__title { margin: 12px 0 8px; font-size: 19px; font-weight: 600; letter-spacing: .04em; }
+.rec__body { font-size: 13px; line-height: 1.85; }
+.rec__body p { margin: 0 0 8px; }
+.rec__body p:last-child { margin-bottom: 0; }
+.rec__foot {
+  margin-top: 14px; padding-top: 9px;
+  border-top: 1px solid rgba(43, 50, 58, .18);
+  font: 500 10px/1 ui-monospace, Menlo, monospace;
+  letter-spacing: .12em; color: #7a8593;
+}
+
+@media (max-width: 760px) {
+  .hint.is-tappable { padding: 9px 16px; }
+}
+
 
 

@@ -32,7 +32,7 @@
       <b>REC</b>
       <span class="hud__tc" id="timecode">00:00:00</span>
     </div>
-    <button class="hud__board" id="boardBtn" type="button">证据板 <b id="boardNum">0</b>/15</button>
+    <button class="hud__board" id="boardBtn" type="button">证据板 <b id="boardNum">0</b>/<span id="boardTotal">19</span></button>
   </div>
 
   <div class="crosshair" id="crosshair" aria-hidden="true"></div>
@@ -67,6 +67,19 @@
     </div>
     <div class="board__grid" id="boardGrid"></div>
     <p class="board__credit">照片为 Wikimedia Commons 的公有领域 / CC0 / CC BY 素材，已本地化存放于 assets/photo。</p>
+
+    <div class="rec" id="rec" hidden>
+      <div class="rec__card" role="dialog" aria-modal="true" aria-labelledby="recTitle">
+        <div class="rec__head">
+          <span class="rec__code" id="recCode"></span>
+          <span class="rec__kind" id="recKind"></span>
+          <button class="rec__close" id="recClose" type="button" aria-label="关闭">×</button>
+        </div>
+        <h2 class="rec__title" id="recTitle"></h2>
+        <div class="rec__body" id="recBody"></div>
+        <div class="rec__foot"><span id="recCount"></span></div>
+      </div>
+    </div>
   </div>
 </div>
 
